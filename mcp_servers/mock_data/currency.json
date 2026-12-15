@@ -1,0 +1,11 @@
+{
+  "_note": "Value of 1 unit in INR. Frankfurter rates from 2026-12-15, frozen so tests always give the same result.",
+  "date": "2026-12-15",
+  "value_in_inr": {
+    "INR": 1.0,
+    "AED": 25.067,
+    "EUR": 99.02,
+    "SGD": 70.88,
+    "USD": 92.06
+  }
+}

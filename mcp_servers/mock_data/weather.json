@@ -1,0 +1,275 @@
+{
+  "_note": "Climate: real Open-Meteo averages for 2021-2025, saved on 2026-12-15. Forecast: one made-up day per city, used for every date.",
+  "forecast": {
+    "Dubai": {
+      "temp_max_c": 24.0,
+      "temp_min_c": 15.1,
+      "rain_mm": 0.0
+    },
+    "Goa": {
+      "temp_max_c": 33.4,
+      "temp_min_c": 19.4,
+      "rain_mm": 0.0
+    },
+    "Singapore": {
+      "temp_max_c": 29.1,
+      "temp_min_c": 23.1,
+      "rain_mm": 6.5
+    },
+    "Paris": {
+      "temp_max_c": 7.2,
+      "temp_min_c": 1.5,
+      "rain_mm": 1.2
+    }
+  },
+  "climate": {
+    "Dubai": {
+      "1": {
+        "temp_max_c": 24.0,
+        "temp_min_c": 15.1,
+        "rainy_days": 2.6
+      },
+      "2": {
+        "temp_max_c": 25.3,
+        "temp_min_c": 16.8,
+        "rainy_days": 1.6
+      },
+      "3": {
+        "temp_max_c": 29.0,
+        "temp_min_c": 18.8,
+        "rainy_days": 0.6
+      },
+      "4": {
+        "temp_max_c": 32.6,
+        "temp_min_c": 21.3,
+        "rainy_days": 0.8
+      },
+      "5": {
+        "temp_max_c": 36.8,
+        "temp_min_c": 25.0,
+        "rainy_days": 0.2
+      },
+      "6": {
+        "temp_max_c": 39.8,
+        "temp_min_c": 28.1,
+        "rainy_days": 0.0
+      },
+      "7": {
+        "temp_max_c": 40.9,
+        "temp_min_c": 30.9,
+        "rainy_days": 0.6
+      },
+      "8": {
+        "temp_max_c": 41.4,
+        "temp_min_c": 30.7,
+        "rainy_days": 0.0
+      },
+      "9": {
+        "temp_max_c": 39.1,
+        "temp_min_c": 28.5,
+        "rainy_days": 0.0
+      },
+      "10": {
+        "temp_max_c": 35.3,
+        "temp_min_c": 25.4,
+        "rainy_days": 0.2
+      },
+      "11": {
+        "temp_max_c": 31.0,
+        "temp_min_c": 21.2,
+        "rainy_days": 0.6
+      },
+      "12": {
+        "temp_max_c": 26.6,
+        "temp_min_c": 17.3,
+        "rainy_days": 1.2
+      }
+    },
+    "Goa": {
+      "1": {
+        "temp_max_c": 33.4,
+        "temp_min_c": 19.4,
+        "rainy_days": 2.2
+      },
+      "2": {
+        "temp_max_c": 35.3,
+        "temp_min_c": 19.7,
+        "rainy_days": 0.6
+      },
+      "3": {
+        "temp_max_c": 36.1,
+        "temp_min_c": 22.4,
+        "rainy_days": 3.2
+      },
+      "4": {
+        "temp_max_c": 35.6,
+        "temp_min_c": 25.3,
+        "rainy_days": 5.4
+      },
+      "5": {
+        "temp_max_c": 33.7,
+        "temp_min_c": 25.9,
+        "rainy_days": 16.4
+      },
+      "6": {
+        "temp_max_c": 29.4,
+        "temp_min_c": 24.3,
+        "rainy_days": 28.8
+      },
+      "7": {
+        "temp_max_c": 27.3,
+        "temp_min_c": 23.8,
+        "rainy_days": 30.8
+      },
+      "8": {
+        "temp_max_c": 28.4,
+        "temp_min_c": 23.8,
+        "rainy_days": 30.2
+      },
+      "9": {
+        "temp_max_c": 28.6,
+        "temp_min_c": 23.6,
+        "rainy_days": 28.8
+      },
+      "10": {
+        "temp_max_c": 31.2,
+        "temp_min_c": 23.2,
+        "rainy_days": 23.6
+      },
+      "11": {
+        "temp_max_c": 33.2,
+        "temp_min_c": 21.9,
+        "rainy_days": 8.0
+      },
+      "12": {
+        "temp_max_c": 33.6,
+        "temp_min_c": 20.3,
+        "rainy_days": 3.0
+      }
+    },
+    "Singapore": {
+      "1": {
+        "temp_max_c": 29.1,
+        "temp_min_c": 23.1,
+        "rainy_days": 25.2
+      },
+      "2": {
+        "temp_max_c": 30.4,
+        "temp_min_c": 23.2,
+        "rainy_days": 19.6
+      },
+      "3": {
+        "temp_max_c": 30.6,
+        "temp_min_c": 23.6,
+        "rainy_days": 26.2
+      },
+      "4": {
+        "temp_max_c": 30.7,
+        "temp_min_c": 24.0,
+        "rainy_days": 28.4
+      },
+      "5": {
+        "temp_max_c": 30.8,
+        "temp_min_c": 24.8,
+        "rainy_days": 26.8
+      },
+      "6": {
+        "temp_max_c": 30.0,
+        "temp_min_c": 24.6,
+        "rainy_days": 24.6
+      },
+      "7": {
+        "temp_max_c": 30.1,
+        "temp_min_c": 24.7,
+        "rainy_days": 22.4
+      },
+      "8": {
+        "temp_max_c": 29.7,
+        "temp_min_c": 24.1,
+        "rainy_days": 27.4
+      },
+      "9": {
+        "temp_max_c": 29.9,
+        "temp_min_c": 24.2,
+        "rainy_days": 25.2
+      },
+      "10": {
+        "temp_max_c": 30.5,
+        "temp_min_c": 23.8,
+        "rainy_days": 25.8
+      },
+      "11": {
+        "temp_max_c": 30.3,
+        "temp_min_c": 23.6,
+        "rainy_days": 27.0
+      },
+      "12": {
+        "temp_max_c": 29.9,
+        "temp_min_c": 23.4,
+        "rainy_days": 27.8
+      }
+    },
+    "Paris": {
+      "1": {
+        "temp_max_c": 7.2,
+        "temp_min_c": 1.5,
+        "rainy_days": 12.8
+      },
+      "2": {
+        "temp_max_c": 10.0,
+        "temp_min_c": 3.0,
+        "rainy_days": 9.4
+      },
+      "3": {
+        "temp_max_c": 13.1,
+        "temp_min_c": 4.0,
+        "rainy_days": 13.0
+      },
+      "4": {
+        "temp_max_c": 15.6,
+        "temp_min_c": 5.6,
+        "rainy_days": 10.0
+      },
+      "5": {
+        "temp_max_c": 19.5,
+        "temp_min_c": 9.7,
+        "rainy_days": 13.2
+      },
+      "6": {
+        "temp_max_c": 24.4,
+        "temp_min_c": 13.9,
+        "rainy_days": 12.0
+      },
+      "7": {
+        "temp_max_c": 25.1,
+        "temp_min_c": 15.1,
+        "rainy_days": 11.2
+      },
+      "8": {
+        "temp_max_c": 25.3,
+        "temp_min_c": 15.1,
+        "rainy_days": 9.8
+      },
+      "9": {
+        "temp_max_c": 21.7,
+        "temp_min_c": 12.5,
+        "rainy_days": 11.8
+      },
+      "10": {
+        "temp_max_c": 17.7,
+        "temp_min_c": 9.6,
+        "rainy_days": 13.0
+      },
+      "11": {
+        "temp_max_c": 11.3,
+        "temp_min_c": 5.4,
+        "rainy_days": 11.8
+      },
+      "12": {
+        "temp_max_c": 8.7,
+        "temp_min_c": 3.7,
+        "rainy_days": 12.6
+      }
+    }
+  }
+}

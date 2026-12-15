@@ -1,0 +1,269 @@
+{
+  "_note": "Real places with approximate coordinates.",
+  "cities": {
+    "Dubai": {
+      "latitude": 25.2048,
+      "longitude": 55.2708,
+      "attractions": [
+        {
+          "name": "Burj Khalifa",
+          "category": "sightseeing",
+          "latitude": 25.1972,
+          "longitude": 55.2744
+        },
+        {
+          "name": "Dubai Fountain",
+          "category": "sightseeing",
+          "latitude": 25.1953,
+          "longitude": 55.275
+        },
+        {
+          "name": "The Dubai Mall",
+          "category": "shopping",
+          "latitude": 25.1975,
+          "longitude": 55.2796
+        },
+        {
+          "name": "Dubai Museum",
+          "category": "museum",
+          "latitude": 25.2635,
+          "longitude": 55.2972
+        },
+        {
+          "name": "Museum of the Future",
+          "category": "museum",
+          "latitude": 25.2192,
+          "longitude": 55.2819
+        },
+        {
+          "name": "Kite Beach",
+          "category": "beach",
+          "latitude": 25.1641,
+          "longitude": 55.211
+        },
+        {
+          "name": "Dubai Miracle Garden",
+          "category": "park",
+          "latitude": 25.06,
+          "longitude": 55.2444
+        },
+        {
+          "name": "Zabeel Park",
+          "category": "park",
+          "latitude": 25.23,
+          "longitude": 55.2983
+        },
+        {
+          "name": "Dubai Gold Souk",
+          "category": "shopping",
+          "latitude": 25.2697,
+          "longitude": 55.297
+        },
+        {
+          "name": "Dubai Frame",
+          "category": "sightseeing",
+          "latitude": 25.2355,
+          "longitude": 55.3003
+        }
+      ]
+    },
+    "Goa": {
+      "latitude": 15.4909,
+      "longitude": 73.8278,
+      "attractions": [
+        {
+          "name": "Basilica of Bom Jesus",
+          "category": "sightseeing",
+          "latitude": 15.5009,
+          "longitude": 73.9116
+        },
+        {
+          "name": "Fort Aguada",
+          "category": "sightseeing",
+          "latitude": 15.4925,
+          "longitude": 73.7737
+        },
+        {
+          "name": "Chapora Fort",
+          "category": "sightseeing",
+          "latitude": 15.606,
+          "longitude": 73.7366
+        },
+        {
+          "name": "Baga Beach",
+          "category": "beach",
+          "latitude": 15.5553,
+          "longitude": 73.7517
+        },
+        {
+          "name": "Anjuna Beach",
+          "category": "beach",
+          "latitude": 15.5738,
+          "longitude": 73.74
+        },
+        {
+          "name": "Palolem Beach",
+          "category": "beach",
+          "latitude": 15.01,
+          "longitude": 74.0232
+        },
+        {
+          "name": "Goa State Museum",
+          "category": "museum",
+          "latitude": 15.4934,
+          "longitude": 73.8346
+        },
+        {
+          "name": "Museum of Goa",
+          "category": "museum",
+          "latitude": 15.5319,
+          "longitude": 73.7953
+        },
+        {
+          "name": "Salim Ali Bird Sanctuary",
+          "category": "park",
+          "latitude": 15.513,
+          "longitude": 73.867
+        },
+        {
+          "name": "Mapusa Market",
+          "category": "shopping",
+          "latitude": 15.5916,
+          "longitude": 73.8087
+        }
+      ]
+    },
+    "Singapore": {
+      "latitude": 1.2903,
+      "longitude": 103.8519,
+      "attractions": [
+        {
+          "name": "Merlion Park",
+          "category": "sightseeing",
+          "latitude": 1.2868,
+          "longitude": 103.8545
+        },
+        {
+          "name": "Marina Bay Sands",
+          "category": "sightseeing",
+          "latitude": 1.2834,
+          "longitude": 103.8607
+        },
+        {
+          "name": "Gardens by the Bay",
+          "category": "park",
+          "latitude": 1.2816,
+          "longitude": 103.8636
+        },
+        {
+          "name": "Singapore Botanic Gardens",
+          "category": "park",
+          "latitude": 1.3138,
+          "longitude": 103.8159
+        },
+        {
+          "name": "National Museum of Singapore",
+          "category": "museum",
+          "latitude": 1.2966,
+          "longitude": 103.8485
+        },
+        {
+          "name": "ArtScience Museum",
+          "category": "museum",
+          "latitude": 1.2863,
+          "longitude": 103.8593
+        },
+        {
+          "name": "Siloso Beach",
+          "category": "beach",
+          "latitude": 1.2552,
+          "longitude": 103.8115
+        },
+        {
+          "name": "VivoCity",
+          "category": "shopping",
+          "latitude": 1.2644,
+          "longitude": 103.8223
+        },
+        {
+          "name": "Bugis Street",
+          "category": "shopping",
+          "latitude": 1.3007,
+          "longitude": 103.8549
+        },
+        {
+          "name": "Singapore Zoo",
+          "category": "sightseeing",
+          "latitude": 1.4043,
+          "longitude": 103.793
+        }
+      ]
+    },
+    "Paris": {
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "attractions": [
+        {
+          "name": "Eiffel Tower",
+          "category": "sightseeing",
+          "latitude": 48.8584,
+          "longitude": 2.2945
+        },
+        {
+          "name": "Arc de Triomphe",
+          "category": "sightseeing",
+          "latitude": 48.8738,
+          "longitude": 2.295
+        },
+        {
+          "name": "Notre-Dame de Paris",
+          "category": "sightseeing",
+          "latitude": 48.853,
+          "longitude": 2.3499
+        },
+        {
+          "name": "Sacré-Cœur",
+          "category": "sightseeing",
+          "latitude": 48.8867,
+          "longitude": 2.3431
+        },
+        {
+          "name": "Louvre Museum",
+          "category": "museum",
+          "latitude": 48.8606,
+          "longitude": 2.3376
+        },
+        {
+          "name": "Musée d'Orsay",
+          "category": "museum",
+          "latitude": 48.86,
+          "longitude": 2.3266
+        },
+        {
+          "name": "Centre Pompidou",
+          "category": "museum",
+          "latitude": 48.8606,
+          "longitude": 2.3522
+        },
+        {
+          "name": "Jardin du Luxembourg",
+          "category": "park",
+          "latitude": 48.8462,
+          "longitude": 2.3372
+        },
+        {
+          "name": "Jardin des Tuileries",
+          "category": "park",
+          "latitude": 48.8635,
+          "longitude": 2.3275
+        },
+        {
+          "name": "Galeries Lafayette Haussmann",
+          "category": "shopping",
+          "latitude": 48.8737,
+          "longitude": 2.332
+        }
+      ]
+    }
+  }
+}

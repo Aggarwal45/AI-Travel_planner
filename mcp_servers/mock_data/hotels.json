@@ -1,0 +1,182 @@
+{
+  "_note": "Fake data. The hotels are invented.",
+  "hotels": [
+    {
+      "name": "Marina Pearl Hotel",
+      "city": "Dubai",
+      "area": "Dubai Marina",
+      "latitude": 25.0772,
+      "longitude": 55.139,
+      "price_per_night_inr": 6800,
+      "rating": 4.5,
+      "check_in_time": "15:00",
+      "amenities": [
+        "pool",
+        "wifi",
+        "gym",
+        "breakfast"
+      ]
+    },
+    {
+      "name": "Creekside Budget Inn",
+      "city": "Dubai",
+      "area": "Deira",
+      "latitude": 25.2655,
+      "longitude": 55.312,
+      "price_per_night_inr": 3200,
+      "rating": 3.9,
+      "check_in_time": "14:00",
+      "amenities": [
+        "wifi",
+        "airport shuttle"
+      ]
+    },
+    {
+      "name": "Hotel Sunrise",
+      "city": "Dubai",
+      "area": "Al Barsha",
+      "latitude": 25.113,
+      "longitude": 55.196,
+      "price_per_night_inr": 9500,
+      "rating": 2.8,
+      "check_in_time": "16:00",
+      "amenities": [
+        "wifi",
+        "parking"
+      ]
+    },
+    {
+      "name": "Baga Beach Resort",
+      "city": "Goa",
+      "area": "Baga",
+      "latitude": 15.556,
+      "longitude": 73.754,
+      "price_per_night_inr": 5200,
+      "rating": 4.2,
+      "check_in_time": "14:00",
+      "amenities": [
+        "pool",
+        "wifi",
+        "breakfast",
+        "beach access"
+      ]
+    },
+    {
+      "name": "Panjim Heritage House",
+      "city": "Goa",
+      "area": "Panaji",
+      "latitude": 15.497,
+      "longitude": 73.829,
+      "price_per_night_inr": 3800,
+      "rating": 4.6,
+      "check_in_time": "13:00",
+      "amenities": [
+        "wifi",
+        "breakfast",
+        "garden"
+      ]
+    },
+    {
+      "name": "South Sands Cottages",
+      "city": "Goa",
+      "area": "Palolem",
+      "latitude": 15.011,
+      "longitude": 74.024,
+      "price_per_night_inr": 2600,
+      "rating": 4.0,
+      "check_in_time": "12:00",
+      "amenities": [
+        "wifi",
+        "beach access"
+      ]
+    },
+    {
+      "name": "Orchard Garden Hotel",
+      "city": "Singapore",
+      "area": "Orchard",
+      "latitude": 1.304,
+      "longitude": 103.832,
+      "price_per_night_inr": 12500,
+      "rating": 4.4,
+      "check_in_time": "15:00",
+      "amenities": [
+        "pool",
+        "wifi",
+        "gym",
+        "breakfast"
+      ]
+    },
+    {
+      "name": "Little India Lodge",
+      "city": "Singapore",
+      "area": "Little India",
+      "latitude": 1.3066,
+      "longitude": 103.8518,
+      "price_per_night_inr": 6200,
+      "rating": 4.1,
+      "check_in_time": "14:00",
+      "amenities": [
+        "wifi",
+        "laundry"
+      ]
+    },
+    {
+      "name": "Sentosa Family Resort",
+      "city": "Singapore",
+      "area": "Sentosa",
+      "latitude": 1.254,
+      "longitude": 103.819,
+      "price_per_night_inr": 16800,
+      "rating": 4.7,
+      "check_in_time": "15:00",
+      "amenities": [
+        "pool",
+        "wifi",
+        "breakfast",
+        "kids club",
+        "beach access"
+      ]
+    },
+    {
+      "name": "Hôtel Petit Louvre",
+      "city": "Paris",
+      "area": "1st arrondissement",
+      "latitude": 48.862,
+      "longitude": 2.34,
+      "price_per_night_inr": 17500,
+      "rating": 4.5,
+      "check_in_time": "15:00",
+      "amenities": [
+        "wifi",
+        "breakfast"
+      ]
+    },
+    {
+      "name": "Montmartre View Inn",
+      "city": "Paris",
+      "area": "Montmartre",
+      "latitude": 48.886,
+      "longitude": 2.34,
+      "price_per_night_inr": 10800,
+      "rating": 4.0,
+      "check_in_time": "14:00",
+      "amenities": [
+        "wifi"
+      ]
+    },
+    {
+      "name": "Gare du Nord Express Hotel",
+      "city": "Paris",
+      "area": "10th arrondissement",
+      "latitude": 48.88,
+      "longitude": 2.355,
+      "price_per_night_inr": 7900,
+      "rating": 3.5,
+      "check_in_time": "14:00",
+      "amenities": [
+        "wifi",
+        "luggage storage"
+      ]
+    }
+  ]
+}

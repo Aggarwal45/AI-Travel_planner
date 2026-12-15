@@ -1,0 +1,16 @@
+# Files Git must never save.
+
+# Secrets: the real keys live here
+.env
+
+# Virtual environment: anyone can rebuild it from requirements.txt
+.venv/
+
+# Files Python and pytest create by themselves
+__pycache__/
+.pytest_cache/
+
+# Personal working files: the project plan and Claude Code settings
+PROJECT_GUIDE.md
+.claude/
+CLAUDE.md

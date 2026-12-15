@@ -1,0 +1,17 @@
+# Safe Multi-Agent Travel Planner
+
+A student project: several AI agents work together to plan a trip, with safety checks and evaluation.
+Work in progress. Done so far: Phase 0 (setup and a first small graph) and Phase 1 (MCP tool servers with mock data).
+
+## Run it (Windows PowerShell)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env      # then add your LLM_API_KEY to .env
+.venv\Scripts\python -m app.graph "Plan 4 days in Dubai, budget 80000 INR"
+.venv\Scripts\python -m app.mcp_client      # lists the tools
+.venv\Scripts\python -m pytest
+```
+
+See [PROJECT_GUIDE.md](PROJECT_GUIDE.md) for the full plan and [docs/LEARNING_NOTES.md](docs/LEARNING_NOTES.md) for explanations.
