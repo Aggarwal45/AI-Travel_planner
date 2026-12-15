@@ -16,6 +16,26 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 
+
+def model_for(agent):
+    """Return the model of one agent, e.g. MODEL_HOTEL_AGENT in .env, or LLM_MODEL if not set."""
+    return os.getenv(f"MODEL_{agent.upper()}") or LLM_MODEL
+
+
+# true = reuse saved LLM replies while developing. Measurements always switch it off.
+LLM_CACHE = os.getenv("LLM_CACHE", "false").strip().lower() == "true"
+
+# record = save the LLM replies of one trip, replay = reuse them, off = neither.
+LLM_REPLAY = os.getenv("LLM_REPLAY", "off").strip().lower()
+if LLM_REPLAY not in ("record", "replay", "off"):
+    # A typo must not silently mean "off", because that would use real requests.
+    raise ValueError("LLM_REPLAY in .env must be record, replay or off.")
+# How often to try again when the LLM provider is busy or we hit its rate limit.
+LLM_MAX_RETRIES = 2
+
+# Used when the user does not say where the trip starts.
+DEFAULT_ORIGIN = os.getenv("DEFAULT_ORIGIN", "Delhi")
+
 # Values in .env are always text, so we turn "true" into a real True.
 MOCK_MODE = os.getenv("MOCK_MODE", "true").strip().lower() == "true"
 

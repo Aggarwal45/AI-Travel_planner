@@ -1,0 +1,66 @@
+{
+  "user_query": "Plan 4 days in Dubai, budget 80000 INR",
+  "recorded_on": "2026-12-15",
+  "replies": {
+    "supervisor": [
+      {
+        "model": "openai/gpt-oss-20b",
+        "reply": {
+          "trip_constraints": {
+            "origin": null,
+            "destination": "Dubai",
+            "start_date": null,
+            "days": 4,
+            "adults": null,
+            "budget": 80000.0,
+            "currency": "INR"
+          },
+          "selected_agents": [
+            "flight_agent",
+            "hotel_agent",
+            "weather_agent"
+          ],
+          "reasoning": "User wants flight, hotel and weather info for a 4-day Dubai trip with a budget of 80000 INR."
+        }
+      }
+    ],
+    "hotel_agent": [
+      {
+        "model": "openai/gpt-oss-20b",
+        "reply": {
+          "choices": [
+            {
+              "number": 1,
+              "reason": "High rating, great amenities, positive reviews."
+            },
+            {
+              "number": 2,
+              "reason": "Excellent value, good location, decent rating."
+            }
+          ]
+        }
+      }
+    ],
+    "flight_agent": [
+      {
+        "model": "openai/gpt-oss-20b",
+        "reply": {
+          "choices": [
+            {
+              "number": 1,
+              "reason": "Cheapest among non‑stop flights with a reasonable duration."
+            },
+            {
+              "number": 2,
+              "reason": "Shortest flight time but higher price; still non‑stop."
+            },
+            {
+              "number": 3,
+              "reason": "Lowest price but includes a stop and longest duration."
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

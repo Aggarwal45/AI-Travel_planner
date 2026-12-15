@@ -1,0 +1,21 @@
+Date: 2026-12-15
+LLM cache: off (it did not exist yet)
+Mock data: on
+Model of flight_agent: openai/gpt-oss-20b
+Model of hotel_agent: openai/gpt-oss-20b
+
+Round 1, one by one: 1.99s  LLM calls: {'flight_agent': 1.04, 'hotel_agent': 0.91}
+Round 1, parallel  : 2.56s  LLM calls: {'flight_agent': 0.88, 'hotel_agent': 2.53}
+Round 2, parallel  : 1.25s  LLM calls: {'flight_agent': 1.03, 'hotel_agent': 1.19}
+Round 2, one by one: 1.56s  LLM calls: {'flight_agent': 0.77, 'hotel_agent': 0.74}
+Round 3, one by one: 2.36s  LLM calls: {'flight_agent': 1.18, 'hotel_agent': 1.13}
+Round 3, parallel  : 1.09s  LLM calls: {'flight_agent': 0.66, 'hotel_agent': 1.05}
+Round 4, parallel  : 1.62s  LLM calls: {'flight_agent': 1.55, 'hotel_agent': 1.57}
+Round 4, one by one: 2.59s  LLM calls: {'flight_agent': 1.17, 'hotel_agent': 1.37}
+Round 5, one by one: 2.30s  LLM calls: {'flight_agent': 0.8, 'hotel_agent': 1.44}
+Round 5, parallel  : 1.22s  LLM calls: {'flight_agent': 0.52, 'hotel_agent': 1.18}
+
+MCP startup (not included below): 3.1s
+one by one: middle value 2.30s (from 1.56s to 2.59s)
+parallel  : middle value 1.25s (from 1.09s to 2.56s)
+Time saved by running in parallel: 1.06s

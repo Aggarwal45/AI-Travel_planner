@@ -1,30 +1,31 @@
-# Tests the whole path: the client starts the servers, calls a tool, gets data.
-# It is slower than the other tests because it starts real server programs.
+# Tests the real path: start a server, keep the session open, call its tools.
+# It is slower than the other tests because it starts a real server program.
+# Only one server, because they all work the same way.
 
 import asyncio
-import json
 
-from app.mcp_client import get_tools
+import pytest
+from langchain_core.tools import ToolException
 
-
-async def list_and_call():
-    tools = {tool.name: tool for tool in await get_tools()}
-    answer = await tools["convert"].ainvoke(
-        {"amount": 100, "from_currency": "AED", "to_currency": "INR"}
-    )
-    return tools, answer
+from app.agents.common import call_tool
+from app.mcp_client import open_tools
 
 
-def test_client_lists_and_calls_tools():
-    # MCP tools are async, so asyncio.run lets this normal test wait for them.
-    tools, answer = asyncio.run(list_and_call())
+async def use_one_session():
+    async with open_tools(["currency"]) as tools:
+        first = await call_tool(tools, "convert", amount=100, from_currency="AED", to_currency="INR")
+        second = await call_tool(tools, "get_rate", from_currency="AED", to_currency="INR")
 
-    assert set(tools) == {
-        "search_flights",
-        "search_hotels", "get_hotel_reviews",
-        "get_forecast", "get_climate_average",
-        "get_rate", "convert",
-        "geocode", "find_attractions", "travel_time",
-    }
-    # An MCP answer is a list of content blocks. Our data is JSON text in the first.
-    assert json.loads(answer[0]["text"])["converted"] == 2506.7
+        # A failed tool must raise an error, and the session must survive it.
+        with pytest.raises(ToolException):
+            await call_tool(tools, "get_rate", from_currency="XXX", to_currency="INR")
+        third = await call_tool(tools, "get_rate", from_currency="USD", to_currency="INR")
+    return set(tools), first, second, third
+
+
+def test_one_session_answers_several_calls():
+    names, first, second, third = asyncio.run(use_one_session())
+    assert names == {"get_rate", "convert"}
+    assert first["converted"] == 2506.7
+    assert second["rate"] == 25.067
+    assert third["rate"] == 92.06

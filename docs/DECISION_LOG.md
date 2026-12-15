@@ -27,3 +27,26 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** The weather and maps servers both find cities with `geocode_real` in `mcp_servers/common.py`, which uses Nominatim. Added `tests/test_goa_location.py` with 3 tests, one of which calls the real API and only runs with `pytest -m network`.
 - **Result:** Nominatim found the right place for all 4 of our cities (Dubai, Goa, Singapore, Paris). Normal pytest run: 22 passed, 1 deselected. The network test also passed. When we put Open-Meteo's search into a copy of the project, the weather test failed as it should. Accuracy for other cities: not measured.
 - **Learned:** An API can return wrong data without any error, which is more dangerous than a crash because nothing tells you to check. So I should test that results make sense (like Goa being in India), not just that the call worked.
+
+## [Phase 2] The parallel speed-up was mostly Python starting up (2026-12-15)
+- **Observed:** Before building the agents, we timed their tool calls one by one and in parallel. Parallel looked 3.5 times faster, but almost all of that time was spent starting a new MCP server (a new Python program) for every call.
+- **Evidence:** Mock tools only, no LLM, middle value of 5 runs. With a new server per call: 9.7 s one by one, 2.8 s in parallel. With sessions kept open: 0.007 s and 0.004 s. These were terminal checks, and the output was not saved to a file.
+- **Options considered:**
+  1. Keep a new server per call. Rejected: every call pays the startup again, and the speed-up looks bigger than it is.
+  2. Open the sessions one after another and keep them open. Chosen because it is the simplest way to pay for the startup only once.
+  3. Open all sessions at the same time. Startup was faster (2 to 2.6 s, against 5 to 6 s for three servers one after another), but the code is harder: our first simple version failed when closing the sessions.
+  4. Run the servers over HTTP. Rejected: the servers must be started separately, and each call still took about 1 s.
+- **Changed:** `open_tools()` in `app/mcp_client.py` keeps one session per server open for the whole run. `app/measure_parallel.py` starts timing only after the sessions are open, runs each version 5 times and reports the startup separately.
+- **Result:** Real agents with the real LLM and mock tools, middle value of 5 runs: 2.30 s one by one, 1.25 s in parallel, so parallel saves about 1 s. MCP startup was 3.1 s, not included. Saved in `eval/results/phase2_parallel.txt`. Real agents with a new server per call: not measured.
+- **Learned:** The first timing measured Python starting up, not the agents working. Before trusting a speed-up, I should check what the time is actually spent on.
+
+## [Phase 2] Staying totally free, with a smaller evaluation (2026-12-15)
+- **Observed:** We used most of Groq's free daily requests while building Phase 2, and later phases make more LLM calls per trip.
+- **Evidence:** Groq's response headers showed a limit of 100 requests a day per model, with 37 left for `gpt-oss-20b`. One trip uses 3 requests (3,852 tokens in one measured run). The evaluation in the project guide would need about 20,000 requests (estimate). The headers and token count were not saved to a file.
+- **Options considered:**
+  1. Groq pay-as-you-go. Rejected: it would remove the limit for an estimated $3 to $10, but this project must stay totally free.
+  2. Another free provider. Rejected: OpenRouter's free list had neither of our models, Cerebras has no permanent free plan, and a different model would make our attack baseline useless.
+  3. Stay on Groq's free plan and use fewer requests. Chosen because it costs nothing and keeps the same model.
+- **Changed:** Each agent's model can be set in `.env`, so the load can be split over two models with 100 free requests each. Added an LLM cache for development. Measurements switch it off and record the cache and the models. Tests use a fake LLM.
+- **Result:** Repeating the same trip with the cache on used 0 requests instead of 3. What it costs us: the planned evaluation shrinks from 50 trip requests to 20, so a pass rate is accurate to about ±22 points instead of ±14, and it takes about 11 days (estimates). Evaluation results: not measured yet.
+- **Learned:** Staying free means a smaller evaluation that can only show big differences, so I must report the sample size and error margin honestly. In exchange the project costs nothing and keeps one model, so my before/after comparisons stay fair.

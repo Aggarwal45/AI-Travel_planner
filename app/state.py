@@ -2,7 +2,8 @@
 # TravelState is the shared "whiteboard" every node can read and write.
 # TripConstraints is the exact shape of the answer we want from the LLM.
 
-from typing import TypedDict
+import operator
+from typing import Annotated, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -12,8 +13,11 @@ class TripConstraints(BaseModel):
 
     # "| None" lets the LLM say "the user did not mention this".
     # Without it, the LLM would be pushed to make something up.
+    origin: str | None = Field(description="City the trip starts from, or null if not mentioned")
     destination: str | None = Field(description="City or country to visit, or null if not mentioned")
+    start_date: str | None = Field(description="First day as YYYY-MM-DD, or null if not mentioned")
     days: int | None = Field(description="Length of the trip in days, or null if not mentioned")
+    adults: int | None = Field(description="Number of adults, or null if not mentioned")
     budget: float | None = Field(description="Total budget as a number, or null if not mentioned")
     currency: str | None = Field(description="3-letter currency code such as INR, or null if not mentioned")
 
@@ -23,3 +27,14 @@ class TripConstraints(BaseModel):
 class TravelState(TypedDict, total=False):
     user_query: str
     trip_constraints: dict
+    assumptions: list  # what we filled in because the user did not say it
+    selected_agents: list  # the agents the supervisor chose
+    reasoning: str  # why it chose them
+    plan_attempts: int  # how often the supervisor has planned this request
+    flight_results: list
+    hotel_results: list
+    weather_info: dict
+
+    # Several agents write this key at the same time. operator.add is the
+    # "reducer": it tells LangGraph to join the lists instead of replacing them.
+    llm_calls: Annotated[list, operator.add]

@@ -10,6 +10,9 @@
 __pycache__/
 .pytest_cache/
 
+# Saved LLM replies, only for development
+.llm_cache/
+
 # Personal working files: the project plan and Claude Code settings
 PROJECT_GUIDE.md
 .claude/

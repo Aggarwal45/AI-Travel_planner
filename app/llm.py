@@ -1,21 +1,73 @@
-# Creates the chat model that the agents use.
-# Agents call get_llm() and never name a provider or model themselves,
+# Creates the chat model and sends questions to it.
+# Agents call ask_llm() and never name a provider or model themselves,
 # so we can change the model in .env without touching any agent code.
+
+import time
+from functools import cache
 
 from langchain.chat_models import init_chat_model
 
 from app import config
+from app.llm_cache import load_reply, save_reply
+from app.llm_replay import next_reply, record_reply
 
 
-def get_llm():
-    """Return the chat model chosen in .env."""
+# @cache: the first call builds the model, later calls get the same one back.
+# (This keeps the connection, not the replies. Replies are in llm_cache.py.)
+# Building it takes about half a second, and nothing else can run meanwhile,
+# so building one per agent would slow down the parallel step.
+@cache
+def get_llm(model):
+    """Return the chat model with this name."""
     if not config.LLM_API_KEY:
         raise ValueError("LLM_API_KEY is missing. Add it to your .env file.")
 
     return init_chat_model(
-        config.LLM_MODEL,
+        model,
         model_provider=config.LLM_PROVIDER,
         api_key=config.LLM_API_KEY,
         # 0 = least random. We want facts pulled out, not creative writing.
         temperature=0,
+        max_retries=config.LLM_MAX_RETRIES,
     )
+
+
+async def send_to_llm(agent, model, schema, messages):
+    """Make one real request. Returns (answer, seconds)."""
+    # strict=True makes the provider follow the shape exactly, so we get a Python
+    # object back instead of free text we must decode.
+    llm = get_llm(model).with_structured_output(schema, method="json_schema", strict=True)
+
+    started = time.perf_counter()
+    try:
+        answer = await llm.ainvoke(messages)
+    except Exception as error:
+        # Each provider has its own error types, so we turn them all into one
+        # clear message. "from error" keeps the original for debugging.
+        raise RuntimeError(f"The LLM call of {agent} failed ({type(error).__name__}).") from error
+    return answer, round(time.perf_counter() - started, 2)
+
+
+async def ask_llm(agent, schema, messages):
+    """Get an answer in the shape of schema. Returns (answer, llm_call).
+
+    We look in the cheapest place first: the recording, the cache, then the real LLM.
+    """
+    model = config.model_for(agent)
+
+    if config.LLM_REPLAY == "replay":
+        answer, model = next_reply(agent, schema)
+        return answer, {"agent": agent, "model": model, "seconds": 0, "source": "recording"}
+
+    answer = load_reply(model, schema, messages) if config.LLM_CACHE else None
+    if answer:
+        seconds, source = 0, "cache"
+    else:
+        answer, seconds = await send_to_llm(agent, model, schema, messages)
+        source = "llm"
+        if config.LLM_CACHE:
+            save_reply(model, schema, messages, answer)
+
+    if config.LLM_REPLAY == "record":
+        record_reply(agent, model, answer)
+    return answer, {"agent": agent, "model": model, "seconds": seconds, "source": source}
