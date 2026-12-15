@@ -64,6 +64,9 @@ def fill_defaults(constraints, selected_agents):
     if needs_adults and (not filled["adults"] or filled["adults"] < 1):
         filled["adults"] = 1
         assumptions.append("1 adult")
+    if filled["budget"] and not filled["currency"]:
+        filled["currency"] = "INR"
+        assumptions.append("the budget is in INR")
     return filled, assumptions
 
 

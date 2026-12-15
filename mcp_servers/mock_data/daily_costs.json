@@ -1,0 +1,30 @@
+{
+  "_note": "Food, local transport and tickets for one adult for one day. 'other' is used for every city that is not in the list.",
+  "cities": {
+    "Dubai": {
+      "amount": 250,
+      "currency": "AED",
+      "source": "rough estimate, not real data"
+    },
+    "Goa": {
+      "amount": 2000,
+      "currency": "INR",
+      "source": "rough estimate, not real data"
+    },
+    "Singapore": {
+      "amount": 90,
+      "currency": "SGD",
+      "source": "rough estimate, not real data"
+    },
+    "Paris": {
+      "amount": 90,
+      "currency": "EUR",
+      "source": "rough estimate, not real data"
+    }
+  },
+  "other": {
+    "amount": 60,
+    "currency": "USD",
+    "source": "rough estimate, not real data"
+  }
+}

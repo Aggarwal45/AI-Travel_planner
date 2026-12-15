@@ -1,25 +1,84 @@
-# Flight agent: searches flights to the destination and lets the LLM pick the
-# best ones. Reads trip_constraints, writes flight_results.
-# It only looks at the outbound flight. Phase 4 adds the flight home.
+# Flight agent: searches flights there and back, and lets the LLM rank the best
+# round trips. Reads trip_constraints, writes flight_results.
+# Each result has "outbound", "return", "total_price", "strengths" and "reason".
 
-from app.agents.common import call_tool, choose_best
+from datetime import datetime
+
+from app.agents.common import call_tool, choose_best, trip_dates
+
+
+def round_trips(outbound_flights, return_flights):
+    """Combine every flight there with every flight back, and add up the price."""
+    options = []
+    for outbound in outbound_flights:
+        for back in return_flights:
+            # On a one day trip you could otherwise fly home before you arrive.
+            # The times look like "2027-01-14 09:30", so comparing the text works.
+            if back["departure"] > outbound["arrival"]:
+                options.append({
+                    "outbound": outbound,
+                    "return": back,
+                    "total_price": outbound["total_price"] + back["total_price"],
+                })
+    return options
+
+
+def price(option):
+    return option["total_price"]
+
+
+def flying_minutes(option):
+    return option["outbound"]["duration_minutes"] + option["return"]["duration_minutes"]
+
+
+def time_there(option):
+    arrival = datetime.fromisoformat(option["outbound"]["arrival"])
+    departure = datetime.fromisoformat(option["return"]["departure"])
+    return departure - arrival
+
+
+def candidates(options):
+    """Keep at most 3 round trips: the cheapest, the fastest and the longest stay.
+
+    3 flights each way already make 9 round trips, and the LLM failed every time
+    with 9 options. Finding the lowest number is a job for code anyway.
+    """
+    if not options:
+        return []
+    winners = [
+        ("lowest price", min(options, key=price)),
+        ("shortest flights", min(options, key=flying_minutes)),
+        ("most time at the destination", max(options, key=time_there)),
+    ]
+    kept = []
+    for strength, winner in winners:
+        if winner not in kept:
+            winner["strengths"] = []
+            kept.append(winner)
+        winner["strengths"].append(strength)  # One round trip can win more than once.
+    return kept
 
 
 async def flight_agent(state, tools):
     trip = state["trip_constraints"]
+    first_day, last_day = trip_dates(trip)
 
-    found = await call_tool(
+    there = await call_tool(
         tools, "search_flights",
-        origin=trip["origin"],
-        destination=trip["destination"],
-        date=trip["start_date"],
-        adults=trip["adults"],
+        origin=trip["origin"], destination=trip["destination"],
+        date=str(first_day), adults=trip["adults"],
     )
+    back = await call_tool(
+        tools, "search_flights",
+        origin=trip["destination"], destination=trip["origin"],
+        date=str(last_day), adults=trip["adults"],
+    )
+    options = candidates(round_trips(there["flights"], back["flights"]))
 
     task = (
         f"You help plan a {trip['days']} day trip from {trip['origin']} to {trip['destination']}. "
         f"Total budget: {trip['budget']} {trip['currency']} (None means not given). "
-        f"Compare these flights by price, travel time and stops. Prices are in INR."
+        f"Compare these round trips by price, travel time and stops. Prices are in INR."
     )
-    best, llm_calls = await choose_best("flight_agent", found["flights"], task)
+    best, llm_calls = await choose_best("flight_agent", options, task)
     return {"flight_results": best, "llm_calls": llm_calls}

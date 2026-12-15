@@ -21,10 +21,13 @@ def test_graph_fills_the_state(fake_llm):
     state = asyncio.run(graph.ainvoke({"user_query": "Plan 4 days in Dubai, budget 80000 INR"}))
 
     assert state["trip_constraints"]["destination"] == "Dubai"
-    assert state["flight_results"][0]["flight_number"] == "GW 512"
+    assert state["flight_results"][0]["outbound"]["flight_number"] == "GW 512"
     assert state["hotel_results"][0]["name"] == "Creekside Budget Inn"
     assert state["weather_info"]["type"] == "climate_average"
+    assert state["budget_analysis"]["total"] == 31700 + 9600 + 25067
+    assert state["budget_analysis"]["within_budget"] is True
+    assert len(state["itinerary_plan"]) == 4
 
     # The reducer joined the lists: no agent removed another agent's entry.
     agents = [call["agent"] for call in state["llm_calls"]]
-    assert sorted(agents) == ["flight_agent", "hotel_agent", "supervisor"]
+    assert sorted(agents) == ["flight_agent", "hotel_agent", "itinerary_agent", "supervisor"]

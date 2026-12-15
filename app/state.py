@@ -34,6 +34,8 @@ class TravelState(TypedDict, total=False):
     flight_results: list
     hotel_results: list
     weather_info: dict
+    budget_analysis: dict  # costs, total, within budget or not
+    itinerary_plan: list  # one entry per day, each with time slots
 
     # Several agents write this key at the same time. operator.add is the
     # "reducer": it tells LangGraph to join the lists instead of replacing them.

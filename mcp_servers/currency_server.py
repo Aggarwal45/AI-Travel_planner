@@ -1,6 +1,7 @@
-# MCP server that offers two tools: get_rate and convert.
+# MCP server that offers three tools: get_rate, convert and get_daily_cost.
 # Mock mode reads fixed rates from currency.json. Real mode uses Frankfurter,
 # which needs no key. We use its v2 API because v1 does not have the Dubai dirham.
+# Daily costs are our own rough estimates in both modes: we have no real source.
 
 from mcp.server.fastmcp import FastMCP
 
@@ -46,6 +47,17 @@ def convert(amount: float, from_currency: str, to_currency: str) -> dict:
         "converted": round(amount * rate, 2),
         "date": date,
     }
+
+
+@mcp.tool()
+def get_daily_cost(city: str) -> dict:
+    """Rough cost of food, local transport and tickets for one adult for one day.
+    "source" says where the number comes from."""
+    data = load_mock("daily_costs.json")
+    for name, cost in data["cities"].items():
+        if name.lower() == city.strip().lower():
+            return cost
+    return data["other"]
 
 
 if __name__ == "__main__":

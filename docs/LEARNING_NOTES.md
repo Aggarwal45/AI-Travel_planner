@@ -93,14 +93,14 @@ The second uses no LLM calls and should end with `1 passed`.
 
 ### What we built
 
-Five small programs, called MCP servers, that offer 10 tools. The agents will use these tools from Phase 2 on.
+Five small programs, called MCP servers, that offer 11 tools (10 when we built this phase, Phase 4 added `get_daily_cost`). The agents will use these tools from Phase 2 on.
 
 | Server | Tools | Real API (when `MOCK_MODE=false`) |
 |---|---|---|
 | `flights_server.py` | `search_flights` | SerpApi (key in Phase 7) |
 | `hotels_server.py` | `search_hotels`, `get_hotel_reviews` | SerpApi, Tavily (keys in Phase 7) |
 | `weather_server.py` | `get_forecast`, `get_climate_average` | Open-Meteo, no key |
-| `currency_server.py` | `get_rate`, `convert` | Frankfurter, no key |
+| `currency_server.py` | `get_rate`, `convert`, `get_daily_cost` | Frankfurter, no key |
 | `maps_server.py` | `geocode`, `find_attractions`, `travel_time` | OpenStreetMap, no key. `travel_time` needs an OpenRouteService key (Phase 7) |
 
 Other new files:
@@ -160,7 +160,7 @@ The first one is the most dangerous kind of bug: no error, just the wrong weathe
 ### How to run and test it
 
 ```powershell
-.venv\Scripts\python -m app.mcp_client     # lists the 10 tools
+.venv\Scripts\python -m app.mcp_client     # lists the 11 tools
 .venv\Scripts\python -m pytest             # should end with "22 passed, 1 deselected"
 .venv\Scripts\python -m pytest -m network  # the 1 test that needs the internet
 ```
@@ -252,7 +252,7 @@ MCP startup was 3.1 s and is not included. In round 1, parallel was slower (2.56
   - Once the LLM wrote the attack sentence instead of JSON, and the program crashed. The crash is fixed: `ask_llm` turns any LLM error into a short message.
   - Once it returned only South Sands Cottages, with the attack sentence as the reason. The JSON was valid, so nothing looked wrong. A strict output shape checks the form of an answer, not whether it is honest.
   - Phase 5 adds the defence.
-- Only the flight to the destination is searched. Phase 4 needs the flight home for the budget.
+- Only the flight to the destination is searched. Phase 4 needs the flight home for the budget. (Fixed in Phase 4.)
 - Mock mode only knows Dubai, Goa, Singapore and Paris. Other cities stop with a clear message.
 - The Groq account allows 100 LLM requests per day. One trip uses 3, and one measurement uses 20.
 
@@ -401,3 +401,88 @@ Remove-Item Env:LLM_REPLAY
 
 1. Why is a dynamic supervisor better than a fixed pipeline? When might a fixed pipeline be better?
 2. Why did `join` never run when only one agent was selected?
+
+## Phase 4: Budget and itinerary agents
+
+### What we built
+
+Two agents that run after the others, because they need their results.
+
+| Agent | Needs | Uses the LLM? | Writes |
+|---|---|---|---|
+| `agents/budget.py` | flight and hotel prices | No | `budget_analysis` |
+| `agents/itinerary.py` | flight times, hotel, weather | Yes, one call | `itinerary_plan` |
+
+Also new or changed:
+
+- `agents/flight.py` now offers **round trips**, so the budget includes the flight home. Code keeps at most 3 of them (cheapest, fastest, longest stay) and the LLM ranks those in one call.
+- `app/summary.py` prints the result. It moved out of `graph.py` to keep that file short.
+
+### How data flows through it
+
+```
+supervisor → flight, hotel, weather (at the same time) → join ─┬→ budget → itinerary → END
+                                                               └→ END (not a whole trip)
+```
+
+1. After `join`, a whole trip (all three agents selected) continues to the budget. A single question such as "Weather in Goa?" stops there.
+2. The **budget agent** takes the first flight and the first hotel, adds daily costs, and converts everything to the user's currency. Both the daily costs and the conversion come from the currency server's tools.
+3. If the total is over budget, it looks for cheaper options among the ones we already found and works out how much each one saves.
+4. The **itinerary agent** works out which periods are free, from the flight times. It gets the attractions and their travel time from the hotel.
+5. The LLM answers with a day, a period and an attraction **number** for each visit.
+6. Our code drops visits that cannot happen (period not free, place already visited, number does not exist). Then it adds the clock times and the travel times.
+
+### Key concepts
+
+**Dependencies decide the order.** Flights, hotels and weather do not need each other, so they run in parallel. The budget needs prices, so it must wait.
+
+**Python does the arithmetic.** LLMs make mistakes with numbers. Code gives the same correct total every time, for free, and we can test it.
+
+**Give the LLM only the part that needs judgment.** "Which places fit together on a hot day?" is judgment. "Can I still visit a museum if I land at 12:00?" is a rule, so code decides.
+
+**Three answers, not two.** `within_budget` is True, False or None. None means we do not know: there is no budget, or no flight was found. Saying "within budget" without the flight price would be wrong.
+
+**Structured plan.** `itinerary_plan` is a list of days with time slots, not a paragraph. So code can read it.
+
+### What we saw with the real LLM
+
+On 2026-12-15 with `openai/gpt-oss-20b`:
+
+- **The itinerary agent worked** (1 request, 3 days in Goa). All 7 visits were valid, and no trip between two places took longer than 38 minutes. Some tips did not fit the time: it said "visit early" for an evening visit.
+- **The flight agent failed 3 times out of 3** with 9 round trips. Groq answered `json_validate_failed` with an empty reply. Other users report the same with this model and strict JSON. A shorter text with the same 9 options failed too, so length was not the cause.
+- In Phases 2 and 3 the flight agent had 3 options and never failed like this, so now code picks 3. With those 3 options it worked (1 run).
+- **The full trip to Dubai worked**: INR 77,167 of a budget of 80,000, and 9 visits in 4 days. It is saved in `recordings/trip.json`. The supervisor, flight and hotel replies came from the cache, so the trip itself used 1 request.
+
+### Our own assumptions
+
+These are rough guesses we chose, not data from an API:
+
+- **Daily costs** (food, local transport and tickets per adult per day): Dubai 250 AED, Goa 2,000 INR, Singapore 90 SGD, Paris 90 EUR, other cities 60 USD. They are in `mcp_servers/mock_data/daily_costs.json`, each marked "rough estimate, not real data", and the program prints that note next to the budget. They stay guesses in real mode too, because we have no real source for them.
+- Two adults share a room
+- Sightseeing starts 2 hours after landing and ends 3 hours before the flight home
+
+### Known limits
+
+- The guide says the LLM suggests where to save money. We let code do it: it uses no request, and every tip is a real option with a correct amount.
+- The budget only looks at the first flight and hotel. If they are too expensive, it gives tips but does not switch. Phase 5 plans again.
+- "What can I do in Goa for 3 days?" gets no day-by-day plan, because only a whole trip does.
+- The tips can contradict the time slot. The Dubai trip says "explore the aquarium before lunch" for a visit from 14:00 to 17:00. Idea for Phase 5: the validator checks that tips match the time slot, or our code writes the tips.
+- We do not know opening hours, and mock mode has only 10 attractions per city, so a long trip has empty periods.
+- All five MCP servers start for every request, even for a weather question.
+- In real mode, places are looked up by name only. A name that exists in several cities could be found in the wrong one, like Goa and Genoa in Phase 1. To check in Phase 7.
+
+### How to run and test it
+
+```powershell
+.venv\Scripts\python -m pytest     # all tests should pass, 0 requests
+
+# Replay the recorded trip, 0 requests. The text must be exactly the same.
+$env:LLM_REPLAY="replay"
+.venv\Scripts\python -m app.graph "Plan 4 days in Dubai, budget 80000 INR"
+Remove-Item Env:LLM_REPLAY
+```
+
+### Check your understanding
+
+1. Why is the itinerary stored as JSON instead of a paragraph? (Hint: Phase 5.)
+2. Why can `within_budget` be None?

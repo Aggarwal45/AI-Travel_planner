@@ -25,7 +25,7 @@ async def use_one_session():
 
 def test_one_session_answers_several_calls():
     names, first, second, third = asyncio.run(use_one_session())
-    assert names == {"get_rate", "convert"}
+    assert names == {"get_rate", "convert", "get_daily_cost"}
     assert first["converted"] == 2506.7
     assert second["rate"] == 25.067
     assert third["rate"] == 92.06

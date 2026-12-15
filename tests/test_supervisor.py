@@ -60,7 +60,6 @@ def visited_nodes(user_query="a request"):
 @pytest.mark.parametrize("selected", [
     ["weather_agent"],
     ["flight_agent", "weather_agent"],
-    ALL_AGENTS,
     ["hotel_agent", "hotel_agent"],  # named twice, must still run once
 ])
 def test_only_selected_agents_run_and_join_runs_once(monkeypatch, selected):
@@ -71,6 +70,14 @@ def test_only_selected_agents_run_and_join_runs_once(monkeypatch, selected):
     assert nodes[-1] == "join"
     assert state["reasoning"] == "because"
     assert state["plan_attempts"] == 1
+
+
+def test_a_whole_trip_also_gets_a_budget_and_then_an_itinerary(monkeypatch):
+    use_decision(monkeypatch, ALL_AGENTS)
+    nodes, state = visited_nodes()
+    assert sorted(nodes[1:4]) == ALL_AGENTS  # at the same time, so in any order
+    assert nodes[4:] == ["join", "budget_agent", "itinerary_agent"]
+    assert "budget_analysis" in state and "itinerary_plan" in state
 
 
 def test_agents_that_did_not_run_leave_no_results(monkeypatch):
@@ -148,6 +155,12 @@ def test_fill_defaults_keeps_what_the_user_said():
         "budget": None, "currency": None,
     }
     assert fill_defaults(said, ALL_AGENTS) == (said, [])
+
+
+def test_fill_defaults_assumes_rupees_for_a_budget_without_a_currency():
+    filled, assumptions = fill_defaults({**NOTHING_SAID, "budget": 80000}, ALL_AGENTS)
+    assert filled["currency"] == "INR"
+    assert "the budget is in INR" in assumptions
 
 
 def test_fill_defaults_replaces_a_past_date():

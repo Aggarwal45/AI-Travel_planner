@@ -24,6 +24,27 @@
         }
       }
     ],
+    "flight_agent": [
+      {
+        "model": "openai/gpt-oss-20b",
+        "reply": {
+          "choices": [
+            {
+              "number": 2,
+              "reason": "Shortest flights with no stops, best overall travel time."
+            },
+            {
+              "number": 3,
+              "reason": "Zero stops and short flights, only slightly longer than option 2."
+            },
+            {
+              "number": 1,
+              "reason": "Lowest price but longest flights and two stops."
+            }
+          ]
+        }
+      }
+    ],
     "hotel_agent": [
       {
         "model": "openai/gpt-oss-20b",
@@ -41,22 +62,64 @@
         }
       }
     ],
-    "flight_agent": [
+    "itinerary_agent": [
       {
         "model": "openai/gpt-oss-20b",
         "reply": {
-          "choices": [
+          "visits": [
             {
-              "number": 1,
-              "reason": "Cheapest among non‑stop flights with a reasonable duration."
+              "day": 1,
+              "period": "morning",
+              "attraction": 1,
+              "note": "Book tickets online to skip the line."
             },
             {
-              "number": 2,
-              "reason": "Shortest flight time but higher price; still non‑stop."
+              "day": 1,
+              "period": "afternoon",
+              "attraction": 9,
+              "note": "Explore the aquarium before lunch."
             },
             {
-              "number": 3,
-              "reason": "Lowest price but includes a stop and longest duration."
+              "day": 1,
+              "period": "evening",
+              "attraction": 2,
+              "note": "Catch the light show at sunset."
+            },
+            {
+              "day": 2,
+              "period": "morning",
+              "attraction": 3,
+              "note": "Wear comfortable shoes for the walk."
+            },
+            {
+              "day": 2,
+              "period": "afternoon",
+              "attraction": 4,
+              "note": "Check the interactive exhibits."
+            },
+            {
+              "day": 2,
+              "period": "evening",
+              "attraction": 5,
+              "note": "Reserve a guided tour in advance."
+            },
+            {
+              "day": 3,
+              "period": "morning",
+              "attraction": 6,
+              "note": "Arrive early to avoid crowds."
+            },
+            {
+              "day": 3,
+              "period": "afternoon",
+              "attraction": 7,
+              "note": "Picnic lunch in the park."
+            },
+            {
+              "day": 3,
+              "period": "evening",
+              "attraction": 8,
+              "note": "Enjoy sunset and beach activities."
             }
           ]
         }

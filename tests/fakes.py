@@ -4,10 +4,13 @@
 import json
 
 from app.agents.common import Choice, Choices
+from app.agents.itinerary import Itinerary, Visit
 from app.agents.supervisor import SupervisorDecision
 from app.state import TripConstraints
+from mcp_servers.currency_server import convert, get_daily_cost
 from mcp_servers.flights_server import search_flights
 from mcp_servers.hotels_server import get_hotel_reviews, search_hotels
+from mcp_servers.maps_server import find_attractions, travel_time
 from mcp_servers.weather_server import get_climate_average, get_forecast
 
 
@@ -34,6 +37,13 @@ class FakeLLM:
                 else ["flight_agent", "hotel_agent", "weather_agent"],
                 reasoning="fake reasoning",
             )
+        if self.schema is Itinerary:
+            return Itinerary(visits=[
+                Visit(day=2, period="afternoon", attraction=2, note="second"),
+                Visit(day=2, period="morning", attraction=1, note="first"),
+                Visit(day=3, period="morning", attraction=1, note="same place again"),
+                Visit(day=3, period="evening", attraction=99, note="invented"),
+            ])
         # 99 does not exist and 2 comes twice. Our code must handle both.
         return Choices(choices=[
             Choice(number=99, reason="invented"),
@@ -52,5 +62,8 @@ class FakeTool:
         return [{"type": "text", "text": json.dumps(self.function(**arguments))}]
 
 
-FUNCTIONS = [search_flights, search_hotels, get_hotel_reviews, get_forecast, get_climate_average]
+FUNCTIONS = [
+    search_flights, search_hotels, get_hotel_reviews, get_forecast,
+    get_climate_average, convert, get_daily_cost, find_attractions, travel_time,
+]
 FAKE_TOOLS = {function.__name__: FakeTool(function) for function in FUNCTIONS}

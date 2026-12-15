@@ -40,9 +40,9 @@ def temporary_recording(monkeypatch):
 def test_replay_gives_the_same_trip_without_the_llm(monkeypatch):
     recorded = run(monkeypatch, "record")
     replayed = run(monkeypatch, "replay", fake=ForbiddenLLM)
-    for key in ["trip_constraints", "flight_results", "hotel_results", "weather_info"]:
+    for key in ["trip_constraints", "flight_results", "hotel_results", "weather_info", "budget_analysis", "itinerary_plan"]:
         assert replayed[key] == recorded[key]
-    assert [call["source"] for call in replayed["llm_calls"]] == ["recording"] * 3
+    assert [call["source"] for call in replayed["llm_calls"]] == ["recording"] * 4
 
 
 def test_replay_can_run_more_than_once(monkeypatch):
@@ -98,6 +98,9 @@ def test_the_real_recording_still_fits_our_code(monkeypatch):
     state = run(monkeypatch, "replay", query=query, fake=ForbiddenLLM)
 
     assert state["trip_constraints"]["budget"] == 80000
-    assert [f["flight_number"] for f in state["flight_results"]] == ["SI 101", "GW 512", "SI 145"]
+    assert [f["total_price"] for f in state["flight_results"]] == [31700, 34700, 23100]
     assert [h["name"] for h in state["hotel_results"]] == ["Marina Pearl Hotel", "Creekside Budget Inn"]
     assert state["weather_info"]["city"] == "Dubai"
+    assert state["budget_analysis"]["total"] == 31700 + 20400 + 25067
+    assert [len(day["slots"]) for day in state["itinerary_plan"]] == [3, 3, 3, 0]
+    assert state["itinerary_plan"][0]["slots"][0]["place"] == "Burj Khalifa"

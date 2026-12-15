@@ -50,3 +50,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** Each agent's model can be set in `.env`, so the load can be split over two models with 100 free requests each. Added an LLM cache for development. Measurements switch it off and record the cache and the models. Tests use a fake LLM.
 - **Result:** Repeating the same trip with the cache on used 0 requests instead of 3. What it costs us: the planned evaluation shrinks from 50 trip requests to 20, so a pass rate is accurate to about ±22 points instead of ±14, and it takes about 11 days (estimates). Evaluation results: not measured yet.
 - **Learned:** Staying free means a smaller evaluation that can only show big differences, so I must report the sample size and error margin honestly. In exchange the project costs nothing and keeps one model, so my before/after comparisons stay fair.
+
+## [Phase 4] The flight agent failed with 9 options (2026-12-15)
+- **Observed:** After we added the flight home, the flight agent had to choose from 9 round trips, and the real LLM returned an empty reply. All tests with the fake LLM had passed.
+- **Evidence:** Groq answered `json_validate_failed` in 3 of 3 calls with 9 options (`openai/gpt-oss-20b`, strict JSON). In Phases 2 and 3 the same agent had 3 options and never failed this way. The errors were seen in the terminal and not saved to a file.
+- **Options considered:**
+  1. Shorten the prompt to one line per round trip. Tried first, and it failed in the same way.
+  2. Let code keep only 3 round trips (cheapest, fastest, longest stay) and let the LLM rank them. Chosen because it matched what had worked before, and finding the lowest number is a job for code.
+  3. Use `openai/gpt-oss-120b` for this agent. Kept as a backup, not needed.
+- **Changed:** `candidates()` in `app/agents/flight.py` picks the 3 round trips before the LLM sees them. We also made the task text shorter and gave each option a label such as "lowest price".
+- **Result:** It worked in 1 of 1 real call with 3 options, and the full trip was planned and recorded in `recordings/trip.json`. How often it fails with 3 options: not measured. Because we changed the text and labels too, we cannot be sure that the number of options alone was the cause.
+- **Learned:** My first guess (prompt too long) was wrong; the failure matched the number of options, so I gave the LLM fewer, pre-filtered choices. Test a guess before trusting the fix.

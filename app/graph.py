@@ -1,5 +1,6 @@
 # Builds the LangGraph flow:
-#   START -> supervisor -> (only the agents it selected, at the same time) -> join -> END
+#   START -> supervisor -> (the agents it selected, at the same time) -> join
+#   join -> budget -> itinerary -> END   for a whole trip, otherwise join -> END
 # Run it with: python -m app.graph "Plan 4 days in Dubai, budget 80000 INR"
 
 import asyncio
@@ -10,17 +11,21 @@ from functools import partial
 from langchain_core.tools import ToolException
 from langgraph.graph import END, START, StateGraph
 
+from app.agents.budget import budget_agent
 from app.agents.flight import flight_agent
 from app.agents.hotel import hotel_agent
+from app.agents.itinerary import itinerary_agent
 from app.agents.supervisor import supervisor
 from app.agents.weather import weather_agent
 from app.llm_replay import finish_trip, start_trip
 from app.mcp_client import open_tools
 from app.state import TravelState
+from app.summary import print_summary
 
-# The servers our agents need now. Phase 4 adds currency and maps.
-SERVERS_NEEDED = ["flights", "hotels", "weather"]
+SERVERS_NEEDED = ["flights", "hotels", "weather", "currency", "maps"]
 
+# The agents the supervisor can select. They do not need each other, so they
+# can run at the same time.
 AGENTS = {
     "flight_agent": flight_agent,
     "hotel_agent": hotel_agent,
@@ -35,8 +40,14 @@ def choose_next(state: TravelState):
 
 def join(state: TravelState) -> dict:
     """The meeting point: runs once, after all selected agents have finished.
-    It changes nothing now. Phase 4 continues from here with the budget agent."""
+    It changes nothing. It only makes the next step wait for everybody."""
     return {}
+
+
+def after_join(state: TravelState):
+    """A whole trip gets a budget and a day-by-day plan. A single question does not."""
+    is_whole_trip = set(state["selected_agents"]) == set(AGENTS)
+    return "budget_agent" if is_whole_trip else END
 
 
 def build_graph(tools):
@@ -57,41 +68,14 @@ def build_graph(tools):
         # them, so join would never run when the supervisor selects only one.
         builder.add_edge(name, "join")
 
-    builder.add_edge("join", END)
+    # These two must wait for the agents above: the budget needs their prices, and
+    # the itinerary needs the flight times, the hotel and the weather.
+    builder.add_node("budget_agent", partial(budget_agent, tools=tools))
+    builder.add_node("itinerary_agent", partial(itinerary_agent, tools=tools))
+    builder.add_conditional_edges("join", after_join, ["budget_agent", END])
+    builder.add_edge("budget_agent", "itinerary_agent")
+    builder.add_edge("itinerary_agent", END)
     return builder.compile()
-
-
-def print_summary(state):
-    if not state["selected_agents"]:
-        print(f"\nNone of my agents can help with this request. {state['reasoning']}")
-        return
-
-    trip = state["trip_constraints"]
-    print(f"\nTrip: {trip['days']} days in {trip['destination']}, from {trip['start_date']}")
-    if state["assumptions"]:
-        print(f"You did not say, so I assumed: {', '.join(state['assumptions'])}")
-    print(f"Agents: {', '.join(state['selected_agents'])}. {state['reasoning']}")
-
-    # An agent that was not selected wrote nothing, so its key is missing.
-    if "flight_results" in state:
-        print("\nFlights:")
-        for flight in state["flight_results"]:
-            print(f"  {flight['airline']} {flight['flight_number']}, {flight['departure']}, INR {flight['total_price']}")
-            print(f"    {flight['reason']}")
-
-    if "hotel_results" in state:
-        print("\nHotels:")
-        for hotel in state["hotel_results"]:
-            print(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} in total")
-            print(f"    {hotel['reason']}")
-
-    if "weather_info" in state:
-        print(f"\nWeather: {state['weather_info']}")
-
-    print("\nLLM calls:")
-    for call in state["llm_calls"]:
-        # source is llm, cache or recording. Only llm uses one of our daily requests.
-        print(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}")
 
 
 async def plan_trip(tools, user_query):
