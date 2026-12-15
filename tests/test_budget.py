@@ -25,6 +25,7 @@ def budget_for(budget=None, currency="INR", adults=1, destination="Dubai", fligh
             "budget": budget, "currency": currency,
         },
         "flight_results": flights, "hotel_results": hotels,
+        "found_flights": flights, "found_hotels": hotels,
     }
     return asyncio.run(budget_agent(state, FAKE_TOOLS))["budget_analysis"]
 
@@ -35,7 +36,6 @@ def test_adds_up_the_first_flight_the_first_hotel_and_the_daily_costs():
     assert result["costs"] == {"flights": 31700, "hotel": 20400, "daily costs": 25067}
     assert result["total"] == 31700 + 20400 + 25067
     assert result["within_budget"] is True
-    assert result["savings"] == []
 
 
 def test_over_budget_gives_real_savings():

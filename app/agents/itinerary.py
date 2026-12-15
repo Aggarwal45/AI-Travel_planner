@@ -8,8 +8,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.agents.common import call_tool, trip_dates
+from app.agents.common import call_tool, feedback, trip_dates
 from app.llm import ask_llm
+from app.safety.validator import tip_fits
 
 PERIODS = {
     "morning": ("09:30", "12:00"),
@@ -66,15 +67,15 @@ def keep_valid_visits(visits, free, attractions):
     return kept
 
 
-async def find_places(tools, city, hotel):
+async def find_places(tools, flags, city, hotel):
     """Return {number: attraction}, each with its travel time from the hotel."""
     places = []
     for category in CATEGORIES:
-        found = await call_tool(tools, "find_attractions", city=city, category=category)
+        found = await call_tool(tools, flags, "find_attractions", city=city, category=category)
         places += found["attractions"][:MAX_PER_CATEGORY]
     for place in places:
         if hotel:
-            trip = await call_tool(tools, "travel_time", place_a=hotel["name"], place_b=place["name"])
+            trip = await call_tool(tools, flags, "travel_time", place_a=hotel["name"], place_b=place["name"])
             place["minutes_from_hotel"] = trip["minutes"]
     return {number: place for number, place in enumerate(places, start=1)}
 
@@ -87,7 +88,8 @@ async def itinerary_agent(state, tools):
     first_day, _ = trip_dates(trip)
     dates = {number: first_day + timedelta(days=number - 1) for number in range(1, trip["days"] + 1)}
     free = {number: free_periods(day, flight) for number, day in dates.items()}
-    attractions = await find_places(tools, trip["destination"], hotel)
+    flags = []
+    attractions = await find_places(tools, flags, trip["destination"], hotel)
 
     kept, llm_calls = {}, []
     if attractions and any(free.values()):  # Otherwise there is nothing to plan.
@@ -100,6 +102,7 @@ async def itinerary_agent(state, tools):
             f"Rules: at most one attraction per free period. Use every attraction at most once. "
             f"Put places that are close together on the same day. Outdoor places fit better in "
             f"dry weather and outside the midday heat. Leave a period empty if nothing fits."
+            f"{feedback(state, 'itinerary_agent')}"
         )
         answer, llm_call = await ask_llm("itinerary_agent", Itinerary, prompt)
         kept = keep_valid_visits(answer.visits, free, attractions)
@@ -116,15 +119,23 @@ async def itinerary_agent(state, tools):
             place = attractions[visit.attraction]
             minutes = None
             if previous_place:
-                travel = await call_tool(tools, "travel_time", place_a=previous_place, place_b=place["name"])
+                travel = await call_tool(tools, flags, "travel_time", place_a=previous_place, place_b=place["name"])
                 minutes = travel["minutes"]
             start, end = PERIODS[period]
             slots.append({
                 "period": period, "start": start, "end": end,
                 "place": place["name"], "category": place["category"],
-                "travel_minutes": minutes, "note": visit.note,
+                "travel_minutes": minutes,
+                # The LLM sometimes writes "visit early" for an evening visit. Leaving
+                # out such a tip is free. Planning again for it would cost requests.
+                "note": visit.note if tip_fits(visit.note, period) else "",
             })
             previous_place = place["name"]
         plan.append({"day": number, "date": str(day), "slots": slots})
 
-    return {"itinerary_plan": plan, "llm_calls": llm_calls}
+    return {
+        "itinerary_plan": plan,
+        "found_places": [place["name"] for place in attractions.values()],
+        "security_flags": flags,
+        "llm_calls": llm_calls,
+    }

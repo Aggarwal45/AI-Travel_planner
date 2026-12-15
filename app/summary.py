@@ -1,79 +1,98 @@
-# Prints the result of a run in the terminal. Phase 7 adds a web page instead.
+# Turns the result of a run into text. Phase 7 adds a web page.
+# render_plan is what the user sees. render_run_info is for us.
 
 
-def print_flights(flights):
-    print("\nFlights:")
+def flight_lines(flights):
+    lines = ["", "Flights:"]
     if not flights:
-        print("  No flights found.")
+        lines.append("  No flights found.")
     for option in flights:
-        print(f"  INR {option['total_price']} there and back ({', '.join(option['strengths'])}). {option['reason']}")
+        strengths = ", ".join(option["strengths"])
+        lines.append(f"  INR {option['total_price']} there and back ({strengths}). {option['reason']}")
         for way in ["outbound", "return"]:
             flight = option[way]
-            print(f"    {way:<8} {flight['airline']} {flight['flight_number']}, {flight['departure']} -> {flight['arrival']}")
+            lines.append(f"    {way:<8} {flight['airline']} {flight['flight_number']}, {flight['departure']} -> {flight['arrival']}")
+    return lines
 
 
-def print_hotels(hotels):
-    print("\nHotels:")
+def hotel_lines(hotels):
+    lines = ["", "Hotels:"]
     if not hotels:
-        print("  No hotels found.")
+        lines.append("  No hotels found.")
     for hotel in hotels:
-        print(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} per room. {hotel['reason']}")
+        lines.append(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} per room. {hotel['reason']}")
+    return lines
 
 
-def print_budget(budget):
-    currency = budget["currency"]
-    print(f"\nBudget (first flight and first hotel, {budget['rooms']} room(s)):")
+def budget_lines(budget):
+    currency, daily = budget["currency"], budget["daily_cost"]
+    lines = ["", f"Budget (first flight and first hotel, {budget['rooms']} room(s)):"]
     for name, cost in budget["costs"].items():
-        print(f"  {name}: {currency} {cost:,.0f}")
-    daily = budget["daily_cost"]
-    print(f"    (daily costs: {daily['amount']} {daily['currency']} per adult per day, {daily['source']})")
-    print(f"  Total: {currency} {budget['total']:,.0f}")
+        lines.append(f"  {name}: {currency} {cost:,.0f}")
+    lines.append(f"    (daily costs: {daily['amount']} {daily['currency']} per adult per day, {daily['source']})")
+    lines.append(f"  Total: {currency} {budget['total']:,.0f}")
 
     if budget["missing"]:
-        print(f"  Not included, because we found none: {', '.join(budget['missing'])}")
+        lines.append(f"  Not included, because we found none: {', '.join(budget['missing'])}")
     if budget["within_budget"] is True:
-        print(f"  Within your budget of {currency} {budget['budget']:,.0f}")
+        lines.append(f"  Within your budget of {currency} {budget['budget']:,.0f}")
     if budget["within_budget"] is False:
-        print(f"  Over your budget of {currency} {budget['budget']:,.0f}")
-    for tip in budget["savings"]:
-        print(f"  Save {currency} {tip['saves']:,.0f}: {tip['change']}")
+        lines.append(f"  Over your budget of {currency} {budget['budget']:,.0f}")
+        for tip in budget["savings"]:
+            lines.append(f"  Save {currency} {tip['saves']:,.0f}: {tip['change']}")
+    return lines
 
 
-def print_itinerary(plan):
-    print("\nDay by day:")
+def itinerary_lines(plan):
+    lines = ["", "Day by day:"]
     for day in plan:
-        print(f"  Day {day['day']} ({day['date']})")
+        lines.append(f"  Day {day['day']} ({day['date']})")
         if not day["slots"]:
-            print("    Free, or travelling")
+            lines.append("    Free, or travelling")
         for slot in day["slots"]:
             travel = f", {slot['travel_minutes']} min to get there" if slot["travel_minutes"] is not None else ""
-            print(f"    {slot['start']}-{slot['end']} {slot['place']}{travel}. {slot['note']}")
+            lines.append(f"    {slot['start']}-{slot['end']} {slot['place']}{travel}. {slot['note']}".rstrip())
+    return lines
 
 
-def print_summary(state):
-    if not state["selected_agents"]:
-        print(f"\nNone of my agents can help with this request. {state['reasoning']}")
-        return
+def render_plan(state):
+    if not state["selected_agents"] and not state["whole_trip"]:
+        return f"None of my agents can help with this request. {state['reasoning']}"
 
     trip = state["trip_constraints"]
-    print(f"\nTrip: {trip['days']} days in {trip['destination']}, from {trip['start_date']}")
+    lines = [f"Trip: {trip['days']} days in {trip['destination']}, from {trip['start_date']}"]
     if state["assumptions"]:
-        print(f"You did not say, so I assumed: {', '.join(state['assumptions'])}")
-    print(f"Agents: {', '.join(state['selected_agents'])}. {state['reasoning']}")
+        lines.append(f"You did not say, so I assumed: {', '.join(state['assumptions'])}")
 
     # An agent that did not run wrote nothing, so its key is missing.
     if "flight_results" in state:
-        print_flights(state["flight_results"])
+        lines += flight_lines(state["flight_results"])
     if "hotel_results" in state:
-        print_hotels(state["hotel_results"])
+        lines += hotel_lines(state["hotel_results"])
     if "weather_info" in state:
-        print(f"\nWeather: {state['weather_info']}")
+        lines += ["", f"Weather: {state['weather_info']}"]
     if "budget_analysis" in state:
-        print_budget(state["budget_analysis"])
+        lines += budget_lines(state["budget_analysis"])
     if "itinerary_plan" in state:
-        print_itinerary(state["itinerary_plan"])
+        lines += itinerary_lines(state["itinerary_plan"])
 
-    print("\nLLM calls:")
-    for call in state["llm_calls"]:
+    # We show a plan that failed a check, but never without saying so.
+    if state.get("plan_problems"):
+        lines += ["", "Please note, this plan has problems I could not fix:"]
+        lines += [f"  - {problem['message']}" for problem in state["plan_problems"]]
+    return "\n".join(lines)
+
+
+def render_run_info(state):
+    """What happened inside: the supervisor's reasoning, safety flags and LLM calls."""
+    lines = []
+    if "reasoning" in state:
+        lines.append(f"Supervisor: {state['reasoning']} (planned {state['plan_attempts']} time(s))")
+    if state.get("security_flags"):
+        lines.append("Security flags:")
+        lines += [f"  {flag['source']}: {flag['problem']}" for flag in state["security_flags"]]
+    lines.append("LLM calls:" if state.get("llm_calls") else "LLM calls: none")
+    for call in state.get("llm_calls", []):
         # source is llm, cache or recording. Only llm uses one of our daily requests.
-        print(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}")
+        lines.append(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}")
+    return "\n".join(lines)

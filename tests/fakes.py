@@ -6,6 +6,8 @@ import json
 from app.agents.common import Choice, Choices
 from app.agents.itinerary import Itinerary, Visit
 from app.agents.supervisor import SupervisorDecision
+from app.safety.input_guardrail import RequestCheck
+from app.safety.sanitizer import ReviewSummary
 from app.state import TripConstraints
 from mcp_servers.currency_server import convert, get_daily_cost
 from mcp_servers.flights_server import search_flights
@@ -36,6 +38,13 @@ class FakeLLM:
                 selected_agents=["weather_agent"] if only_weather
                 else ["flight_agent", "hotel_agent", "weather_agent"],
                 reasoning="fake reasoning",
+            )
+        if self.schema is RequestCheck:
+            return RequestCheck(category="travel")
+        if self.schema is ReviewSummary:
+            return ReviewSummary(
+                cleanliness="good", quietness="good", staff="good", location="good", food="good",
+                facilities="good", value_for_money="good", contains_instructions=False,
             )
         if self.schema is Itinerary:
             return Itinerary(visits=[

@@ -84,11 +84,6 @@ def test_hotel_agent_uses_three_nights_for_four_days():
     assert hotels[0]["total_price"] == 3200 * 3
 
 
-def test_hotel_agent_keeps_reviews_out_of_the_state():
-    hotels = asyncio.run(hotel_agent(state_for(), FAKE_TOOLS))["hotel_results"]
-    assert "reviews" not in hotels[0]
-
-
 def test_one_day_trip_still_gets_a_hotel():
     hotels = asyncio.run(hotel_agent(state_for(days=1), FAKE_TOOLS))["hotel_results"]
     assert hotels[0]["total_price"] == 3200
@@ -96,7 +91,7 @@ def test_one_day_trip_still_gets_a_hotel():
 
 def test_no_flights_means_no_llm_call():
     result = asyncio.run(flight_agent(state_for(destination="Atlantis"), FAKE_TOOLS))
-    assert result == {"flight_results": [], "llm_calls": []}
+    assert result["flight_results"] == [] and result["llm_calls"] == []
 
 
 def test_weather_agent_uses_the_forecast_for_a_near_trip():

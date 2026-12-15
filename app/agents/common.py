@@ -7,15 +7,28 @@ from datetime import date, timedelta
 from pydantic import BaseModel, Field
 
 from app.llm import ask_llm
+from app.safety.sanitizer import clean_answer
 
 MAX_CHOICES = 3
 
 
-async def call_tool(tools, name, **arguments):
-    """Call one MCP tool and return its answer as a dictionary."""
+async def call_tool(tools, flags, name, **arguments):
+    """Call one MCP tool and return its cleaned answer as a dictionary.
+
+    Every agent gets its data through this function, so nothing can skip the
+    sanitizer. Anything suspicious is added to the list flags.
+    """
     answer = await tools[name].ainvoke(arguments)
     # An MCP answer is a list of content blocks. Ours is JSON text in the first one.
-    return json.loads(answer[0]["text"])
+    return clean_answer(name, json.loads(answer[0]["text"]), flags)
+
+
+def feedback(state, agent):
+    """Tell an agent why the last plan failed. Empty when this is the first plan."""
+    messages = [p["message"] for p in state.get("plan_problems", []) if agent in p["agents"]]
+    if not messages:
+        return ""
+    return f"\nThe last plan failed a check, so choose differently: {' '.join(messages)}"
 
 
 def trip_dates(constraints):

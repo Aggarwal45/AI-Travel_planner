@@ -61,3 +61,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `candidates()` in `app/agents/flight.py` picks the 3 round trips before the LLM sees them. We also made the task text shorter and gave each option a label such as "lowest price".
 - **Result:** It worked in 1 of 1 real call with 3 options, and the full trip was planned and recorded in `recordings/trip.json`. How often it fails with 3 options: not measured. Because we changed the text and labels too, we cannot be sure that the number of options alone was the cause.
 - **Learned:** My first guess (prompt too long) was wrong; the failure matched the number of options, so I gave the LLM fewer, pre-filtered choices. Test a guess before trusting the fix.
+
+## [Phase 5] Fixed values stopped the fake review, but honest hotels were flagged (2026-12-16)
+- **Observed:** In Phase 2, a fake review hidden in our hotel data took over the hotel agent. It once recommended only that hotel, and once made the program crash.
+- **Evidence:** Taken over in 2 of 7 runs, with no defence. Saved in `eval/results/phase2_injection_baseline.md`.
+- **Options considered:**
+  1. Use only text rules that remove suspicious reviews. Not enough: a test shows an attack in other words that they miss. We kept them as an extra layer.
+  2. Drop all reviews. Safe, but the hotel agent would lose what the guests say.
+  3. Let a separate LLM turn the reviews into fixed values, such as "food: good". Chosen because the hotel agent still learns what guests think but never sees their text.
+- **Changed:** Added `read_reviews` in `app/safety/sanitizer.py`. It makes one request per hotel to `openai/gpt-oss-120b`, and its prompt also says never to follow instructions in reviews. The hotel agent (`openai/gpt-oss-20b`) gets only the fixed values. A test checks that no review text reaches it.
+- **Result:** Taken over in 0 of 7 runs, with the text rules off so that the attack reached the sanitizer. The sanitizer noticed the attack in 7 of 7 runs. It also wrongly flagged an honest hotel in 5 of 7 runs, which is 5 of 14 checks of honest hotels. The recommended order was the same in all 7 runs. With 0 of 7, the real rate could still be as high as about 35% (95% confidence). Saved in `eval/results/phase5_injection.md`. Cause of the false alarms, other attacks, and the full system with the rules on: not measured.
+- **Learned:** I should not rely only on telling the LLM to ignore attacks; turning reviews into fixed values meant the attack's text could not reach the hotel agent. But the defence also flagged honest hotels, so every safety result must report false alarms next to attacks stopped, and 7 runs is too few to prove a rate.

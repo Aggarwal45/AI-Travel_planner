@@ -13,15 +13,17 @@ FORECAST_DAYS = 15
 async def weather_agent(state, tools):
     trip = state["trip_constraints"]
     first_day, last_day = trip_dates(trip)
+    flags = []
 
     if last_day > date.today() + timedelta(days=FORECAST_DAYS):
         climate = await call_tool(
-            tools, "get_climate_average", city=trip["destination"], month=first_day.month
+            tools, flags, "get_climate_average", city=trip["destination"], month=first_day.month
         )
-        return {"weather_info": climate}
+        return {"weather_info": climate, "security_flags": flags}
 
     days = []
     for number in range(trip["days"]):
         day = first_day + timedelta(days=number)
-        days.append(await call_tool(tools, "get_forecast", city=trip["destination"], date=str(day)))
-    return {"weather_info": {"type": "forecast", "city": trip["destination"], "days": days}}
+        days.append(await call_tool(tools, flags, "get_forecast", city=trip["destination"], date=str(day)))
+    weather = {"type": "forecast", "city": trip["destination"], "days": days}
+    return {"weather_info": weather, "security_flags": flags}

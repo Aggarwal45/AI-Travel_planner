@@ -4,7 +4,7 @@
 
 from datetime import datetime
 
-from app.agents.common import call_tool, choose_best, trip_dates
+from app.agents.common import call_tool, choose_best, feedback, trip_dates
 
 
 def round_trips(outbound_flights, return_flights):
@@ -59,26 +59,39 @@ def candidates(options):
     return kept
 
 
-async def flight_agent(state, tools):
-    trip = state["trip_constraints"]
+async def find_flights(trip, tools, flags):
     first_day, last_day = trip_dates(trip)
-
     there = await call_tool(
-        tools, "search_flights",
+        tools, flags, "search_flights",
         origin=trip["origin"], destination=trip["destination"],
         date=str(first_day), adults=trip["adults"],
     )
     back = await call_tool(
-        tools, "search_flights",
+        tools, flags, "search_flights",
         origin=trip["destination"], destination=trip["origin"],
         date=str(last_day), adults=trip["adults"],
     )
-    options = candidates(round_trips(there["flights"], back["flights"]))
+    return candidates(round_trips(there["flights"], back["flights"]))
+
+
+async def flight_agent(state, tools):
+    trip = state["trip_constraints"]
+    flags = []
+    # When we plan again, the flights are the same, so we do not search again.
+    options = state.get("found_flights")
+    if options is None:
+        options = await find_flights(trip, tools, flags)
 
     task = (
         f"You help plan a {trip['days']} day trip from {trip['origin']} to {trip['destination']}. "
         f"Total budget: {trip['budget']} {trip['currency']} (None means not given). "
         f"Compare these round trips by price, travel time and stops. Prices are in INR."
+        f"{feedback(state, 'flight_agent')}"
     )
     best, llm_calls = await choose_best("flight_agent", options, task)
-    return {"flight_results": best, "llm_calls": llm_calls}
+    return {
+        "flight_results": best,
+        "found_flights": options,
+        "security_flags": flags,
+        "llm_calls": llm_calls,
+    }

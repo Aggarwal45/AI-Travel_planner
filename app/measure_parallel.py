@@ -1,7 +1,7 @@
 # Measures how much time we save by running the three agents at the same time.
 # It runs only the agents (no supervisor), both ways, 5 times each.
 # Run it with: python -m app.measure_parallel
-# It makes 20 LLM calls and takes a few minutes because of the pauses.
+# It makes 50 LLM calls (20 by the agents, 30 by the review sanitizer) and takes a few minutes because of the pauses.
 
 import asyncio
 import time
@@ -19,7 +19,7 @@ from app.measurement import start_measurement
 from app.state import TravelState
 
 ROUNDS = 5
-AGENTS_WITH_LLM = ["flight_agent", "hotel_agent"]  # The weather agent does not use it.
+AGENTS_WITH_LLM = ["flight_agent", "hotel_agent", "sanitizer"]  # The weather agent does not use it.
 # Free LLM plans limit the tokens per minute, so we rest between the rounds.
 PAUSE_SECONDS = 45
 
@@ -46,11 +46,11 @@ def build_agents_graph(tools, parallel):
 
 
 async def time_one_run(graph):
-    """Return (total seconds, {agent: seconds its LLM call took})."""
+    """Return (total seconds, [(agent, seconds its LLM call took)])."""
     started = time.perf_counter()
     state = await graph.ainvoke({"trip_constraints": TRIP})
     total = time.perf_counter() - started
-    return total, {call["agent"]: call["seconds"] for call in state["llm_calls"]}
+    return total, [(call["agent"], call["seconds"]) for call in state["llm_calls"]]
 
 
 async def main():

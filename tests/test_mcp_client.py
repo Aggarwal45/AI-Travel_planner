@@ -13,13 +13,13 @@ from app.mcp_client import open_tools
 
 async def use_one_session():
     async with open_tools(["currency"]) as tools:
-        first = await call_tool(tools, "convert", amount=100, from_currency="AED", to_currency="INR")
-        second = await call_tool(tools, "get_rate", from_currency="AED", to_currency="INR")
+        first = await call_tool(tools, [], "convert", amount=100, from_currency="AED", to_currency="INR")
+        second = await call_tool(tools, [], "get_rate", from_currency="AED", to_currency="INR")
 
         # A failed tool must raise an error, and the session must survive it.
         with pytest.raises(ToolException):
-            await call_tool(tools, "get_rate", from_currency="XXX", to_currency="INR")
-        third = await call_tool(tools, "get_rate", from_currency="USD", to_currency="INR")
+            await call_tool(tools, [], "get_rate", from_currency="XXX", to_currency="INR")
+        third = await call_tool(tools, [], "get_rate", from_currency="USD", to_currency="INR")
     return set(tools), first, second, third
 
 

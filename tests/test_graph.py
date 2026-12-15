@@ -30,4 +30,7 @@ def test_graph_fills_the_state(fake_llm):
 
     # The reducer joined the lists: no agent removed another agent's entry.
     agents = [call["agent"] for call in state["llm_calls"]]
-    assert sorted(agents) == ["flight_agent", "hotel_agent", "itinerary_agent", "supervisor"]
+    assert sorted(agents) == [
+        "flight_agent", "hotel_agent", "input_guardrail", "itinerary_agent",
+        "sanitizer", "sanitizer", "sanitizer", "supervisor",
+    ]

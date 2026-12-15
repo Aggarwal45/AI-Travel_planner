@@ -26,17 +26,28 @@ class TripConstraints(BaseModel):
 # and each node fills in its part.
 class TravelState(TypedDict, total=False):
     user_query: str
+    blocked_reason: str | None  # None = the input guardrail let the request pass
     trip_constraints: dict
     assumptions: list  # what we filled in because the user did not say it
     selected_agents: list  # the agents the supervisor chose
+    whole_trip: bool  # True = also make a budget and a day-by-day plan
     reasoning: str  # why it chose them
     plan_attempts: int  # how often the supervisor has planned this request
+    # What the tools returned. The validator compares the plan with it, and we
+    # use it again when we plan a second time.
+    found_flights: list
+    found_hotels: list
+    found_places: list
+
     flight_results: list
     hotel_results: list
     weather_info: dict
     budget_analysis: dict  # costs, total, within budget or not
     itinerary_plan: list  # one entry per day, each with time slots
+    plan_problems: list  # what the validator found, empty = the plan is fine
+    final_text: str  # what the user sees, after the output guardrail
 
     # Several agents write this key at the same time. operator.add is the
     # "reducer": it tells LangGraph to join the lists instead of replacing them.
     llm_calls: Annotated[list, operator.add]
+    security_flags: Annotated[list, operator.add]

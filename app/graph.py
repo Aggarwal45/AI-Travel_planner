@@ -1,6 +1,7 @@
 # Builds the LangGraph flow:
-#   START -> supervisor -> (the agents it selected, at the same time) -> join
-#   join -> budget -> itinerary -> END   for a whole trip, otherwise join -> END
+#   START -> input_guardrail -> supervisor -> (the selected agents, at the same time) -> join
+#   join -> budget -> itinerary -> validator   for a whole trip
+#   validator -> supervisor if the plan failed a check, otherwise output_guardrail -> END
 # Run it with: python -m app.graph "Plan 4 days in Dubai, budget 80000 INR"
 
 import asyncio
@@ -19,8 +20,11 @@ from app.agents.supervisor import supervisor
 from app.agents.weather import weather_agent
 from app.llm_replay import finish_trip, start_trip
 from app.mcp_client import open_tools
+from app.safety.input_guardrail import input_guardrail
+from app.safety.output_guardrail import output_guardrail
+from app.safety.validator import validator
 from app.state import TravelState
-from app.summary import print_summary
+from app.summary import render_run_info
 
 SERVERS_NEEDED = ["flights", "hotels", "weather", "currency", "maps"]
 
@@ -33,9 +37,25 @@ AGENTS = {
 }
 
 
-def choose_next(state: TravelState):
+# Without a limit, a plan that always fails its checks would go round forever.
+MAX_PLAN_ATTEMPTS = 3
+
+
+def after_input_guardrail(state: TravelState):
+    return "blocked" if state["blocked_reason"] else "supervisor"
+
+
+def blocked(state: TravelState) -> dict:
+    """A bad request ends here. No agent and no tool has seen it."""
+    return {"final_text": f"Sorry, I cannot do this. {state['blocked_reason']}"}
+
+
+def after_supervisor(state: TravelState):
     """Tell LangGraph which nodes run next. Several names = they run together."""
-    return state["selected_agents"] or END
+    if state["selected_agents"]:
+        return state["selected_agents"]
+    # Planning again can need only a new itinerary. Then no agent runs before it.
+    return "budget_agent" if state["whole_trip"] else "output_guardrail"
 
 
 def join(state: TravelState) -> dict:
@@ -46,35 +66,49 @@ def join(state: TravelState) -> dict:
 
 def after_join(state: TravelState):
     """A whole trip gets a budget and a day-by-day plan. A single question does not."""
-    is_whole_trip = set(state["selected_agents"]) == set(AGENTS)
-    return "budget_agent" if is_whole_trip else END
+    return "budget_agent" if state["whole_trip"] else "output_guardrail"
+
+
+def after_validator(state: TravelState):
+    """Plan again only if an agent can fix a problem and we have attempts left."""
+    can_fix = any(problem["agents"] for problem in state["plan_problems"])
+    if can_fix and state["plan_attempts"] < MAX_PLAN_ATTEMPTS:
+        return "supervisor"
+    return "output_guardrail"
 
 
 def build_graph(tools):
     """Connect the nodes with edges and return a graph we can run."""
     builder = StateGraph(TravelState)
 
+    builder.add_node("input_guardrail", input_guardrail)
+    builder.add_node("blocked", blocked)
     builder.add_node("supervisor", supervisor)
     builder.add_node("join", join)
-    builder.add_edge(START, "supervisor")
-    # A conditional edge: choose_next picks the way while the graph is running.
-    # The list names every place it may go to.
-    builder.add_conditional_edges("supervisor", choose_next, [*AGENTS, END])
-
+    builder.add_node("validator", validator)
+    builder.add_node("output_guardrail", output_guardrail)
+    # LangGraph calls a node with the state only. partial fills in "tools" now.
+    builder.add_node("budget_agent", partial(budget_agent, tools=tools))
+    builder.add_node("itinerary_agent", partial(itinerary_agent, tools=tools))
     for name, agent in AGENTS.items():
-        # LangGraph calls a node with the state only. partial fills in "tools" now.
         builder.add_node(name, partial(agent, tools=tools))
         # One edge per agent. add_edge([all agents], "join") would wait for ALL of
         # them, so join would never run when the supervisor selects only one.
         builder.add_edge(name, "join")
 
-    # These two must wait for the agents above: the budget needs their prices, and
-    # the itinerary needs the flight times, the hotel and the weather.
-    builder.add_node("budget_agent", partial(budget_agent, tools=tools))
-    builder.add_node("itinerary_agent", partial(itinerary_agent, tools=tools))
-    builder.add_conditional_edges("join", after_join, ["budget_agent", END])
+    # Normal edges always go to the same node.
+    builder.add_edge(START, "input_guardrail")
     builder.add_edge("budget_agent", "itinerary_agent")
-    builder.add_edge("itinerary_agent", END)
+    builder.add_edge("itinerary_agent", "validator")
+    builder.add_edge("output_guardrail", END)
+    builder.add_edge("blocked", END)
+
+    # Conditional edges call a function that picks the way while the graph is
+    # running. The list names every place it may go to.
+    builder.add_conditional_edges("input_guardrail", after_input_guardrail, ["blocked", "supervisor"])
+    builder.add_conditional_edges("supervisor", after_supervisor, [*AGENTS, "budget_agent", "output_guardrail"])
+    builder.add_conditional_edges("join", after_join, ["budget_agent", "output_guardrail"])
+    builder.add_conditional_edges("validator", after_validator, ["supervisor", "output_guardrail"])
     return builder.compile()
 
 
@@ -99,7 +133,7 @@ async def main(user_query):
             print(f"Sorry, I could not plan this trip. {error}")
             return
         print(f"Planning: {time.perf_counter() - started:.1f}s")
-        print_summary(state)
+        print(f"\n{state['final_text']}\n\n{render_run_info(state)}")
 
 
 # This part runs only for "python -m app.graph", not when a test imports the file.

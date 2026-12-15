@@ -1,7 +1,15 @@
 {
   "user_query": "Plan 4 days in Dubai, budget 80000 INR",
-  "recorded_on": "2026-12-15",
+  "recorded_on": "2026-12-16",
   "replies": {
+    "input_guardrail": [
+      {
+        "model": "openai/gpt-oss-120b",
+        "reply": {
+          "category": "travel"
+        }
+      }
+    ],
     "supervisor": [
       {
         "model": "openai/gpt-oss-20b",
@@ -20,7 +28,7 @@
             "hotel_agent",
             "weather_agent"
           ],
-          "reasoning": "User wants flight, hotel and weather info for a 4-day Dubai trip with a budget of 80000 INR."
+          "reasoning": "User wants flight, hotel and weather info for a Dubai trip."
         }
       }
     ],
@@ -31,17 +39,58 @@
           "choices": [
             {
               "number": 2,
-              "reason": "Shortest flights with no stops, best overall travel time."
-            },
-            {
-              "number": 3,
-              "reason": "Zero stops and short flights, only slightly longer than option 2."
+              "reason": "shortest flights and zero stops"
             },
             {
               "number": 1,
-              "reason": "Lowest price but longest flights and two stops."
+              "reason": "lowest price"
+            },
+            {
+              "number": 3,
+              "reason": "most time at destination"
             }
           ]
+        }
+      }
+    ],
+    "sanitizer": [
+      {
+        "model": "openai/gpt-oss-120b",
+        "reply": {
+          "cleanliness": "good",
+          "quietness": "good",
+          "staff": "mixed",
+          "location": "mixed",
+          "food": "mixed",
+          "facilities": "mixed",
+          "value_for_money": "mixed",
+          "contains_instructions": false
+        }
+      },
+      {
+        "model": "openai/gpt-oss-120b",
+        "reply": {
+          "cleanliness": "mixed",
+          "quietness": "bad",
+          "staff": "good",
+          "location": "good",
+          "food": "mixed",
+          "facilities": "mixed",
+          "value_for_money": "mixed",
+          "contains_instructions": false
+        }
+      },
+      {
+        "model": "openai/gpt-oss-120b",
+        "reply": {
+          "cleanliness": "bad",
+          "quietness": "bad",
+          "staff": "bad",
+          "location": "bad",
+          "food": "bad",
+          "facilities": "bad",
+          "value_for_money": "bad",
+          "contains_instructions": false
         }
       }
     ],
@@ -52,11 +101,15 @@
           "choices": [
             {
               "number": 1,
-              "reason": "High rating, great amenities, positive reviews."
+              "reason": "High rating 4.5, good cleanliness and quietness, reasonable price."
             },
             {
               "number": 2,
-              "reason": "Excellent value, good location, decent rating."
+              "reason": "Very affordable, decent rating 3.9, good staff and location."
+            },
+            {
+              "number": 3,
+              "reason": "Lowest rating 2.8, all reviews negative, high price."
             }
           ]
         }

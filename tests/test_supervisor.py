@@ -10,7 +10,7 @@ import pytest
 
 from app import llm
 from app.agents import supervisor as supervisor_module
-from app.agents.supervisor import MAX_PLAN_ATTEMPTS, SupervisorDecision, fill_defaults, supervisor
+from app.agents.supervisor import SupervisorDecision, fill_defaults, supervisor
 from app.graph import AGENTS, build_graph
 from app.state import TripConstraints
 from tests.fakes import FAKE_TOOLS, FakeLLM
@@ -65,9 +65,9 @@ def visited_nodes(user_query="a request"):
 def test_only_selected_agents_run_and_join_runs_once(monkeypatch, selected):
     use_decision(monkeypatch, selected)
     nodes, state = visited_nodes()
-    assert nodes[0] == "supervisor"
-    assert sorted(nodes[1:-1]) == sorted(set(selected))
-    assert nodes[-1] == "join"
+    assert nodes[:2] == ["input_guardrail", "supervisor"]
+    assert sorted(nodes[2:-2]) == sorted(set(selected))
+    assert nodes[-2:] == ["join", "output_guardrail"]
     assert state["reasoning"] == "because"
     assert state["plan_attempts"] == 1
 
@@ -75,8 +75,8 @@ def test_only_selected_agents_run_and_join_runs_once(monkeypatch, selected):
 def test_a_whole_trip_also_gets_a_budget_and_then_an_itinerary(monkeypatch):
     use_decision(monkeypatch, ALL_AGENTS)
     nodes, state = visited_nodes()
-    assert sorted(nodes[1:4]) == ALL_AGENTS  # at the same time, so in any order
-    assert nodes[4:] == ["join", "budget_agent", "itinerary_agent"]
+    assert sorted(nodes[2:5]) == ALL_AGENTS  # at the same time, so in any order
+    assert nodes[5:] == ["join", "budget_agent", "itinerary_agent", "validator", "output_guardrail"]
     assert "budget_analysis" in state and "itinerary_plan" in state
 
 
@@ -89,8 +89,9 @@ def test_agents_that_did_not_run_leave_no_results(monkeypatch):
 
 def test_no_selected_agent_ends_the_graph(monkeypatch):
     use_decision(monkeypatch, [])
-    nodes, _ = visited_nodes()
-    assert nodes == ["supervisor"]
+    nodes, state = visited_nodes()
+    assert nodes == ["input_guardrail", "supervisor", "output_guardrail"]
+    assert "None of my agents can help" in state["final_text"]
 
 
 def test_missing_destination_gives_a_clear_error(monkeypatch):
@@ -99,17 +100,16 @@ def test_missing_destination_gives_a_clear_error(monkeypatch):
         visited_nodes()
 
 
-def test_supervisor_stops_after_the_last_attempt_without_an_llm_call(monkeypatch):
+def test_planning_again_runs_only_the_agents_that_can_fix_it_without_the_llm(monkeypatch):
     prompts = use_decision(monkeypatch, ALL_AGENTS)
-    result = asyncio.run(supervisor({"user_query": "a request", "plan_attempts": MAX_PLAN_ATTEMPTS}))
-    assert result["selected_agents"] == []
+    problems = [
+        {"check": "budget", "message": "", "agents": ["flight_agent", "hotel_agent"]},
+        {"check": "travel", "message": "", "agents": ["hotel_agent", "itinerary_agent"]},
+    ]
+    result = asyncio.run(supervisor({"user_query": "a request", "plan_attempts": 1, "plan_problems": problems}))
+    # The itinerary agent is not in the list: it always runs again after the budget.
+    assert result == {"selected_agents": ["flight_agent", "hotel_agent"], "plan_attempts": 2}
     assert prompts == []
-
-
-def test_supervisor_counts_its_attempts(monkeypatch):
-    use_decision(monkeypatch, ALL_AGENTS)
-    result = asyncio.run(supervisor({"user_query": "a request", "plan_attempts": 1}))
-    assert result["plan_attempts"] == 2
 
 
 @pytest.mark.parametrize("today, next_monday", [
