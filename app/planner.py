@@ -6,8 +6,7 @@ from uuid import uuid4
 
 from langgraph.types import Command
 
-from app import config
-from app.llm_replay import start_trip
+from app.llm_replay import replay_mode, start_trip
 from app.tracing import trace_settings
 
 
@@ -59,7 +58,7 @@ async def answer_review(graph, thread_id, action, feedback=""):
     if (await status(graph, thread_id))["review"] is None:
         raise ValueError("This trip is not waiting for a review.")
     # Checked before the graph goes on: otherwise the trip stops halfway and can't be approved any more.
-    if action == "request_changes" and config.LLM_REPLAY == "replay":
+    if action == "request_changes" and replay_mode() == "replay":
         raise ValueError("A recording has no answer to a change. You can only approve this plan.")
 
     # Command(resume=...) becomes the return value of interrupt() in app/human_review.py.
@@ -73,5 +72,7 @@ async def carry_on(graph, thread_id):
     now = await status(graph, thread_id)
     if now["finished"] or now["review"]:
         return now
+    if replay_mode() == "replay":
+        start_trip(now["state"]["user_query"], now["state"].get("llm_calls", []))
     await graph.ainvoke(None, run_settings(thread_id))  # None = no new input, use the saved state.
     return await status(graph, thread_id)

@@ -126,3 +126,13 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `app/mcp_client.py` opens a new connection for every call over HTTP. `app/agents/common.py` turns a missing server into a clear error. A new test stops a real tool server and starts it again.
 - **Result:** In 1 of 1 repeats in Docker, the error came after 9 seconds, and the same trip continued after the server was back. On our own computer without Docker, the tools still use one open connection: what happens there when a tool server stops is not measured.
 - **Learned:** A tool stayed broken after one call failed while its server was down, until the API restarted, and no test caught it because tests never stop a server. Running the real containers and stopping one on purpose showed the system did not recover.
+
+## [Phase 7] The sanitizer removed the mark for mock data (2026-12-16)
+- **Observed:** The map servers were down, so only the attractions were mock data. The map tool marked its answer with a new field, `mock`. The mark never reached the plan or the page, and there was no error.
+- **Evidence:** 2 tests failed and 418 passed. One checks that the sanitizer does not change normal answers, the other looks for the mark on the page. The sanitizer drops every field it does not know.
+- **Options considered:**
+  1. Add `mock` to the sanitizer's list of known fields. Rejected: it changes a safety layer for one label.
+  2. Put the mark in `source`, a field the sanitizer already keeps. Chosen because the sanitizer stays as it is.
+- **Changed:** The map tool now says `source: "mock data"` or `source: "OpenStreetMap"`. The plan and the page show a note. One new test checks the tool's answer, another checks the page.
+- **Result:** In 1 of 1 real trips, the mark was in the plan and on the page. Whether a test covers every field of every tool: not checked.
+- **Learned:** The sanitizer silently dropped a field it didn't know, so the mock-data mark would have vanished from the plan without any error; only a test caught it. Any safety layer that removes unknown data must be tested to keep the fields we rely on.

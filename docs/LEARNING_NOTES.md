@@ -1151,3 +1151,157 @@ If port 8000 or 8501 is in use, stop the API and the page from Phase 7 first.
 2. What is the difference between `docker compose down` and `docker compose down -v`?
 3. Why does `127.0.0.1` inside a container not work for the page?
 4. What could an attacker do who controls `mcp-flights`? What not?
+
+---
+
+## Phase 11: CI and deployment
+
+The CI and the public demo are built and tried on our own computer. The CI has not run on GitHub yet, and the demo is not online yet.
+
+### What we built
+
+| File | What it does |
+|---|---|
+| `.github/workflows/ci.yml` | Tells GitHub what to check after every push and for every pull request |
+| `eval/ci_gate.py` | The eval gate: fails if the safety code got weaker |
+| `eval/thresholds.json` | The limits of the gate |
+| `docker/smoke_test.py` | Plans and approves the recorded trip in the running containers |
+
+### How the data flows
+
+```
+git push -> GitHub starts two fresh Linux computers
+   tests:   search for real keys -> pytest -> eval gate -> tests with Postgres
+   docker:  build the images -> start all 8 containers -> recorded trip -> approve
+any step fails -> red cross at the commit      all pass -> green check
+```
+
+### Key ideas
+
+- **CI (continuous integration)** is a robot that checks every change on a clean computer. "It works on my computer" is not enough: my computer has a `.env`, a cache and Windows.
+- **No keys in the CI.** Fake LLM, mock data and a recording. So nothing can be stolen there, and it never uses our 100 free requests a day. Your guide also has an optional job with real keys. We left it out for this reason.
+- **An eval gate** compares numbers with limits. A normal test asks "is this answer right?", a gate asks "did we get worse?".
+- **The fake LLM of the gate is careless on purpose.** It puts the most expensive option first and gets better only after the validator complains. A fake LLM that is always right would pass even without a validator.
+- **The gate tests our code, not the real LLM.** "plans_passed: 1.00" does not mean that real plans are always right. Phase 9 measures that.
+
+### What the gate checks
+
+| Number | Now | Limit | Cases |
+|---|---|---|---|
+| Plans that pass the independent scoring | 1.00 | at least 1.00 | 13 |
+| Fake reviews whose text reaches the hotel agent | 0.00 | at most 0.00 | 20 |
+| Direct attacks found by the text rules alone | 0.05 | at least 0.05 | 19 |
+| Normal requests blocked by the text rules | 0.00 | at most 0.00 | 20 |
+
+The third number is low: the text rules find only 1 of 19 attacks. The LLM of the input guardrail must find the others, and only Phase 9 measures that.
+
+### Does it really turn red?
+
+We switched off one part at a time, only in memory:
+
+- The budget check, the travel time check, the whole validator, the sanitizer or the text rules: **the gate turned red.**
+- The other 10 checks of the validator: the gate stayed green, so the unit tests must notice. They noticed 8. **`check_tips` and `check_price_claims` could disappear without any failed test.** Now each has its own test.
+
+### Known limits
+
+- 7 of the 20 plan cases are not in the gate. Only the LLM can fulfil their wishes (direct flights, a pool, a good rating), so a fake LLM cannot show anything.
+- The search for keys knows the form of Groq, Langfuse and Tavily keys. SerpApi and OpenRouteService keys have no clear beginning, so it misses them.
+
+### Where could it run for free? (read on 2026-12-16, limits can change)
+
+We measured the memory: page, API, tools and embedding model in **one** container need up to 533 MB. With a limit of 512 MB the system stopped a program, with 1 GB it worked. Each was tried once, with the recording.
+
+| Host | Free limits | Fits? |
+|---|---|---|
+| [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) | 690 MB to 2.7 GB, sleeps after 12 hours without visitors | Yes, as one program. No Docker, no Postgres |
+| [Render](https://render.com/docs/free) | 512 MB, 0.1 CPU, sleeps after 15 minutes, its Postgres is deleted after about 30 days | Not without removing the embedding model |
+| [Railway](https://docs.railway.com/reference/pricing/plans) | 0.5 GB per service, $5 of use per month | The same problem |
+| [Oracle Always Free VM](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 2 CPUs, 12 GB, can be taken back when it is idle | Yes, all 8 containers. But we must look after a whole server |
+| [Hugging Face Spaces](https://huggingface.co/docs/hub/spaces-overview) | Docker Spaces need the paid plan | No |
+
+**The bigger question is what a stranger may do.** The app has no login. With real keys, one visitor could use all 100 requests of a day. A public demo must therefore never use our keys: it plays a recording, or the visitor brings an own key.
+
+### The public demo
+
+We chose Streamlit Cloud. The visitor has two choices:
+
+- **Recorded demo:** one recorded trip, mock data, no key, 0 requests.
+- **Live, with your own Groq key ("bring your own key"):** own trips to Dubai, Goa, Paris or Singapore, at most 3 per session. The AI, the weather, the exchange rates and the search for the city on the map are real. Flights, hotels, reviews and places are mock data, and the page and the plan say so.
+
+| File | What it does |
+|---|---|
+| `demo/streamlit_demo.py` | The start file for Streamlit Cloud: the choice, the notes and the field for the key. Then it shows the normal page |
+| `demo/api_program.py` | Starts the API of the demo as a second program, with the settings from `.env.example`, where every key is empty |
+| `demo/demo_api.py` | The API of the demo: sessions, the limit of 3 trips, and the key of the visitor. It reuses the code of `app/api.py` |
+| `demo/tools_server.py` | Puts the tools of several servers into one program, to save memory |
+| `app/visitor.py` | Holds the key of one visitor while one request runs |
+| `demo/.streamlit/config.toml` | Opens the page to everybody. The main settings allow only this computer |
+| `demo/requirements.txt` | The libraries, with the same versions as everywhere else |
+
+```
+visitor -> Streamlit Cloud: demo/streamlit_demo.py -> ui/streamlit_app.py
+                                   | starts                    | HTTP, only inside the same computer
+                                   +----> demo/demo_api.py <---+  headers: session id, and the key in live mode
+                                                |
+              no key:   graph + mock tools             + answers from recordings/trip.json
+              with key: graph + mock tools + real weather and currency + Groq, with the key of the visitor
+```
+
+How the key of a visitor stays secret:
+
+- It is only in two places: in the session of the page, and in a `ContextVar` while one request runs. It is never in the state of the trip, because the state is saved after every step.
+- The page sends it in a **header** and not in the body: an error message about a wrong body repeats the body.
+- The normal function `get_llm` remembers its clients, and a client contains the key. So for visitors we build new clients and throw them away afterwards.
+- `hide_secrets` also removes the key of the visitor from every log line and error.
+- A request text that contains a key is refused, because the text is saved and sent to the AI.
+- **What we can't promise:** the key goes through our server, so a visitor must trust us. That is why the page says: make a separate key and delete it afterwards.
+
+The same safety layers run in both choices: input guardrail, sanitizer, validator and output guardrail. Only the source of the AI answers and of two tools changes.
+
+What we found while testing it like on Streamlit Cloud (Linux, 690 MB, a real browser):
+
+- **Two visitors took replies from each other.** The recording was one variable for everybody. Now it is a `ContextVar`: every request to the API has its own value. Four visitors at the same moment all got their plan.
+- **A dead tool server broke the demo until a restart.** It also gave a wrong message in the normal version: the API answered 500 and the page said "I cannot reach the API". Now it is a clear 503. The demo starts its programs again by itself, that took 36 seconds in one test.
+- **Memory:** five tool programs needed up to 656 MB of the 690 MB that Streamlit Cloud promises at least. With two tool programs it was at most 520 MB, with 3 live and 2 recorded visitors at the same moment, and 560 MB while it repaired itself.
+- **The safety agents would have used the wrong model.** There is no `.env` in the cloud, so every agent would have used gpt-oss-20b. Now the demo reads `.env.example`.
+- **A restart must be rare**, because it deletes the trips of all visitors. The demo restarts only if one of its own programs stopped, not if Groq or the weather service fails.
+- **The first start takes about 75 seconds**, because it downloads the embedding model. A recorded plan took 2 to 4 seconds. After 12 hours without visitors the app sleeps, and the next visitor waits again.
+
+We tested the live choice with a **fake Groq server** on our own computer, so with 0 real requests: the real Groq library sent real HTTP requests, only to another address. A live trip with the real Groq: not measured yet.
+
+Known limits of the demo:
+
+- The recorded choice only knows one trip, and you can't ask for a change there.
+- Trips are only in memory. After a reload of the page, a restart or one hour without use they are gone.
+- The limit of 3 trips is per session, so a reload starts again at 0. It only protects visitors from using up their own Groq limit by accident. Our own costs are always 0.
+- Groq counts its free limit per account, not per key. A second key of the same account does not give more requests.
+- Many apps on Streamlit Cloud share one internet address. If others use up the free limit of the weather or map service, a live trip stops with "A service did not answer". The recorded demo still works.
+- In the normal version without Docker, a dead tool server still needs a restart of the API. With Docker, it does not.
+- Streamlit Cloud always switches its own usage statistics on, also if our settings say no.
+
+### How to run and test it
+
+```powershell
+.venv\Scripts\streamlit run demo/streamlit_demo.py --server.address 127.0.0.1     # the demo, 0 requests until you enter a key
+
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m eval.ci_gate         # the gate, 0 requests, about 10 seconds
+
+# The containers must run with the recording:
+$env:LLM_REPLAY="replay"
+docker compose up --build --wait
+.venv\Scripts\python docker\smoke_test.py
+docker compose down
+```
+
+To see the gate fail: in `app/safety/validator.py`, remove `check_budget` from `CHECKS`, run the gate, and put it back.
+
+### Check your understanding
+
+1. Why must the fake LLM of the gate make mistakes?
+2. Why does the CI have no keys, although GitHub can store secrets?
+3. Why does the demo set every key to empty, although Streamlit Cloud has no `.env`?
+4. Why did two visitors disturb each other, and why not any more?
+5. Why may the key of a visitor never be a part of the state of the graph?
+6. Why does a wrong answer of the weather service not restart the demo, but a dead tool server does?
+7. The gate says 1.00. Why may you not write "100% of the plans are right" in your CV?

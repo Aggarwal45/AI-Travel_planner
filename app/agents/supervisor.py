@@ -54,6 +54,10 @@ class ChangeDecision(SupervisorDecision):
     cheaper: list[Literal["flight_agent", "hotel_agent"]]
 
 
+# Nobody needs more, and a trip of 100,000 days would keep the planner busy for a long time.
+MAX_DAYS = 30
+
+
 def is_future_date(text):
     try:
         return date.fromisoformat(text) >= config.today()
@@ -81,6 +85,8 @@ def fill_defaults(constraints, selected_agents):
     if not filled["days"] or filled["days"] < 1:
         filled["days"] = 3
         assumptions.append("3 days")
+    if filled["days"] > MAX_DAYS:
+        raise ValueError(f"I can plan trips of at most {MAX_DAYS} days.")
     if needs_adults and (not filled["adults"] or filled["adults"] < 1):
         filled["adults"] = 1
         assumptions.append("1 adult")

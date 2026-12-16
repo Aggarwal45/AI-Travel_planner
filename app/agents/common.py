@@ -5,7 +5,9 @@ import asyncio
 import json
 from datetime import date, timedelta
 
+from anyio import ClosedResourceError
 from langchain_core.tools import ToolException
+from mcp import McpError
 from pydantic import BaseModel, Field
 
 from app.llm import ask_llm
@@ -13,6 +15,12 @@ from app.safety.sanitizer import clean_answer
 from app.safety.validator import wrong_price_claim
 
 MAX_CHOICES = 3
+
+
+class ServerGone(ToolException):
+    """The tool did not fail, its whole server is not there."""
+
+
 # Longer than 3 attempts of 30 seconds (mcp_servers/common.py) or 3 map servers of 40 seconds
 # (mcp_servers/maps_server.py), so this only stops a tool that hangs.
 TOOL_TIMEOUT_SECONDS = 150
@@ -28,9 +36,10 @@ async def call_tool(tools, flags, name, **arguments):
         answer = await asyncio.wait_for(tools[name].ainvoke(arguments), TOOL_TIMEOUT_SECONDS)
     except TimeoutError:
         raise ToolException(f"The tool {name} did not answer in time.") from None
-    except ExceptionGroup as error:
-        # The MCP library puts network errors into a group. This happens if a container is down.
-        raise ToolException(f"The server of the tool {name} cannot be reached.") from error
+    except (ExceptionGroup, ClosedResourceError, McpError) as error:
+        # ExceptionGroup: a container is down, the MCP library puts network errors into a group.
+        # The other two: a server that we started ourselves has stopped.
+        raise ServerGone(f"The server of the tool {name} cannot be reached.") from error
     # An MCP answer is a list of content blocks. Ours is JSON text in the first one.
     return clean_answer(name, json.loads(answer[0]["text"]), flags)
 

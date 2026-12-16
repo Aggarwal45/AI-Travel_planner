@@ -1,0 +1,5 @@
+# Only for the demo. Streamlit reads this file after the one in the main folder, so this one wins.
+
+[server]
+# The main file allows only this computer. Then nobody could open the public demo.
+address = "0.0.0.0"

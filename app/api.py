@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app import config, planner
 from app.graph import SERVERS_NEEDED, build_graph
+from app.llm import KeyRefused, LimitReached
 from app.mcp_client import open_tools
 from app.memory import open_memory, run
 from app.safety.output_guardrail import clean_data
@@ -93,19 +94,26 @@ def problem(status_code, message, thread_id):
     return HTTPException(status_code, detail={"message": message, "thread_id": thread_id})
 
 
-async def run_step(thread_id, step, *arguments):
+async def run_step(graph, thread_id, step, *arguments):
     """Run one step of a trip and turn every expected error into a clear answer."""
     if thread_id in busy:
         raise problem(409, "This trip is still being planned. Please wait.", thread_id)
     busy.add(thread_id)
     try:
-        return view(await step(app.state.graph, *arguments))
+        return view(await step(graph, *arguments))
     except planner.TripNotFound as error:
         raise problem(404, str(error), thread_id) from error
     except ValueError as error:  # Our own messages, e.g. "I could not find a destination".
         reason = reason_for_400(error)
         log.warning("400 for trip %s: %s", thread_id, reason)
         raise problem(400, reason, thread_id) from error
+    except KeyRefused as error:
+        raise problem(401, str(error), thread_id) from error
+    except LimitReached as error:
+        raise problem(
+            429, "The limit of the AI provider is reached. Your progress is saved. Please wait a minute and "
+            "try again. If it happens again, the limit of the day may be used up.", thread_id
+        ) from error
     except (RuntimeError, ToolException, psycopg.Error) as error:
         # The details go to our log, not to the user: they can contain addresses of services.
         log.error("Trip %s stopped: %s", thread_id, config.hide_secrets(str(error)))
@@ -129,7 +137,7 @@ async def health():
 async def plan(body: PlanRequest):
     """Plan a trip. The answer comes when the plan waits for the review."""
     thread_id = planner.new_thread_id()
-    return await run_step(thread_id, planner.start, body.request, thread_id)
+    return await run_step(app.state.graph, thread_id, planner.start, body.request, thread_id)
 
 
 @app.get("/plan/{thread_id}")
@@ -144,15 +152,15 @@ async def get_plan(thread_id: str):
 @app.post("/plan/{thread_id}/review")
 async def review_plan(thread_id: str, body: ReviewAnswer):
     """Approve the plan, or ask for a change and get a new plan."""
-    return await run_step(thread_id, planner.answer_review, thread_id, body.action, body.feedback)
+    return await run_step(app.state.graph, thread_id, planner.answer_review, thread_id, body.action, body.feedback)
 
 
 @app.post("/plan/{thread_id}/continue")
 async def continue_plan(thread_id: str):
     """Go on with a trip that stopped because a service failed. Finished steps are not repeated."""
-    return await run_step(thread_id, planner.carry_on, thread_id)
+    return await run_step(app.state.graph, thread_id, planner.carry_on, thread_id)
 
 
 if __name__ == "__main__":
     # Not "uvicorn app.api:app": on Windows, Postgres needs the event loop from run().
-    run(uvicorn.Server(uvicorn.Config(app, host=config.API_HOST, port=8000)).serve())
+    run(uvicorn.Server(uvicorn.Config(app, host=config.API_HOST, port=config.API_PORT)).serve())

@@ -127,6 +127,21 @@ def test_tip_must_fit_the_part_of_the_day(note, period, fits):
     assert tip_fits(note, period) is fits
 
 
+# The agents already leave out such texts. The validator is the second wall, so it needs its own tests.
+
+def test_validator_reports_a_tip_that_does_not_fit():
+    def change(state):
+        state["itinerary_plan"][0]["slots"][1]["note"] = "Sunset view over the Arabian Sea."
+    assert problems_after(change) == [("tips", ["itinerary_agent"])]
+
+
+def test_validator_reports_a_wrong_price_claim():
+    # The other flight costs 20000, this one 30000.
+    assert problems_after(lambda state: state["flight_results"][0].update(reason="cheapest flight")) == [
+        ("price claims", ["flight_agent"])
+    ]
+
+
 # --- reasons that nothing supports ---
 
 SUMMARY = {"cleanliness": "good", "quietness": "mixed", "staff": "not mentioned", "location": "not mentioned", "food": "bad"}

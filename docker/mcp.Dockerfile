@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -c docker/constraints.txt \
     mcp httpx python-dotenv "psycopg[binary]" fastembed numpy rank-bm25
 
 # The servers need only the settings from app/. They have no agents and no prompts.
-COPY app/config.py app/config.py
+COPY app/config.py app/visitor.py app/
 COPY mcp_servers/ mcp_servers/
 
 # Download the embedding model now (about 90 MB) and save the review vectors. Then a

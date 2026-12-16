@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
+from app.visitor import visitor_key
+
 # Build the path from this file's location, so it works from any folder.
 PROJECT_ROOT = Path(__file__).parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
@@ -21,6 +23,8 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 
 def hide_secrets(text):
     """Replace every key and password from .env, for text that goes to a log or to the user."""
+    if visitor_key():
+        text = text.replace(visitor_key(), "[hidden]")
     for name, value in os.environ.items():
         values = [value]
         if name == "DATABASE_URL" and value:
@@ -82,6 +86,7 @@ MCP_URL = os.getenv("MCP_URL", "")
 MCP_HTTP = os.getenv("MCP_HTTP", "false").strip().lower() == "true"
 # 127.0.0.1 = only this computer can reach the API, because it has no login.
 API_HOST = os.getenv("API_HOST", "127.0.0.1")
+API_PORT = int(os.getenv("API_PORT") or 8000)
 
 # Used in later phases. They can stay empty for now.
 NOMINATIM_USER_AGENT = os.getenv("NOMINATIM_USER_AGENT", "")

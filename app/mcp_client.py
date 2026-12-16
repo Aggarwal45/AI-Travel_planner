@@ -36,8 +36,9 @@ def server_settings(name):
 
 
 @asynccontextmanager
-async def open_tools(server_names):
+async def open_tools(server_names, settings=None):
     """Start the servers, give their tools as {name: tool}, and stop them at the end.
+    settings = another function than server_settings. Only the public demo needs that.
 
     Use it like this:
         async with open_tools(["flights", "hotels"]) as tools:
@@ -58,7 +59,8 @@ async def open_tools(server_names):
     # program for EVERY tool call. That took 2 to 3 seconds per call, while the
     # tool itself needs a few milliseconds. With one open session per server, we
     # pay for the start only once.
-    client = MultiServerMCPClient({name: server_settings(name) for name in server_names})
+    settings = settings or server_settings
+    client = MultiServerMCPClient({name: settings(name) for name in server_names})
     tools = {}
 
     # AsyncExitStack is a pile of open things. When the "async with" block ends,

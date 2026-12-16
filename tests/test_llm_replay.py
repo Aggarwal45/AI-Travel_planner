@@ -6,9 +6,11 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from langchain_core.tools import ToolException
+from langgraph.checkpoint.memory import InMemorySaver
 
-from app import config, llm, llm_replay
-from app.graph import plan_trip
+from app import config, llm, llm_replay, planner
+from app.graph import build_graph, plan_trip
 from app.measurement import start_measurement
 from tests.fakes import FAKE_TOOLS, FakeLLM
 
@@ -51,6 +53,40 @@ def test_replay_can_run_more_than_once(monkeypatch):
     run(monkeypatch, "replay", fake=ForbiddenLLM)
 
 
+def test_two_visitors_at_the_same_moment_do_not_share_replies(monkeypatch):
+    run(monkeypatch, "record")
+    monkeypatch.setattr(config, "LLM_REPLAY", "replay")
+    monkeypatch.setattr(llm, "get_llm", ForbiddenLLM)
+
+    async def five_visitors():
+        graph = build_graph(FAKE_TOOLS, InMemorySaver())
+        return await asyncio.gather(*[planner.start(graph, QUERY, f"visitor-{n}") for n in range(5)])
+
+    trips = asyncio.run(five_visitors())
+    assert all(trip["review"] for trip in trips)
+    assert len({trip["state"]["budget_analysis"]["total"] for trip in trips}) == 1
+
+
+def test_a_replayed_trip_continues_after_a_service_failed(monkeypatch):
+    run(monkeypatch, "record")
+    monkeypatch.setattr(config, "LLM_REPLAY", "replay")
+    monkeypatch.setattr(llm, "get_llm", ForbiddenLLM)
+
+    class Broken:
+        async def ainvoke(self, arguments):
+            raise ToolException("down")
+
+    memory = InMemorySaver()
+
+    async def visitor(step, *arguments, **broken_tools):
+        return await step(build_graph({**FAKE_TOOLS, **broken_tools}, memory), *arguments)
+
+    # Two separate asyncio.run calls, like two separate requests to the API.
+    with pytest.raises(ToolException):
+        asyncio.run(visitor(planner.start, QUERY, "trip", search_flights=Broken()))
+    assert asyncio.run(visitor(planner.carry_on, "trip"))["review"]
+
+
 def test_replay_refuses_another_request(monkeypatch):
     run(monkeypatch, "record")
     with pytest.raises(ValueError, match="only works for this request"):
@@ -68,7 +104,7 @@ def test_replay_accepts_a_copied_request(monkeypatch, change):
 
 def test_replay_after_a_restart_says_what_is_wrong(monkeypatch):
     monkeypatch.setattr(config, "LLM_REPLAY", "replay")
-    llm_replay.trip.clear()
+    llm_replay.current_trip.set({})
     with pytest.raises(ValueError, match="no reply left"):
         asyncio.run(llm.ask_llm("hotel_agent", None, "a question"))
 

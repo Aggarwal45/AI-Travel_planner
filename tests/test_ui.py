@@ -19,7 +19,7 @@ PAGE = str(config.PROJECT_ROOT / "ui" / "streamlit_app.py")
 
 @pytest.fixture
 def page(client, monkeypatch):  # noqa: F811
-    def send(method, url, json=None, timeout=None):
+    def send(method, url, json=None, headers=None, timeout=None):
         return client.request(method, httpx.URL(url).path, json=json)
 
     monkeypatch.setattr(httpx, "request", send)

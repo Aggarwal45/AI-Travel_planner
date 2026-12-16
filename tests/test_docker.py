@@ -93,6 +93,24 @@ def test_a_tool_works_again_after_its_server_was_gone(port):
     asyncio.run(story())
 
 
+def test_a_stopped_server_without_docker_gives_a_clear_error(monkeypatch):
+    """It was an unknown error once: the API answered 500, and the page said that the API is not running."""
+    monkeypatch.setattr(config, "MCP_URL", "")
+    # A server that stops by itself at its first call.
+    broken = "import os; from mcp_servers import currency_server as s; s.config.MOCK_MODE = True; " \
+             "s.load_mock = lambda name: os._exit(1); s.mcp.run()"
+    settings = {**server_settings("currency"), "args": ["-c", broken]}
+    monkeypatch.setattr("app.mcp_client.server_settings", lambda name: settings)
+
+    async def story():
+        async with open_tools(["currency"]) as tools:
+            for _ in range(2):  # The first call and the later ones fail in different ways.
+                with pytest.raises(ToolException, match="cannot be reached"):
+                    await call_tool(tools, [], "get_rate", from_currency="AED", to_currency="INR")
+
+    asyncio.run(story())
+
+
 def test_a_server_refuses_calls_with_another_name(port):
     server = start_server(port)
     try:
@@ -139,3 +157,10 @@ def test_env_never_gets_into_an_image():
     for file in (ROOT / "docker").glob("*.Dockerfile"):
         text = file.read_text(encoding="utf-8")
         assert "USER " in text and "COPY . " not in text
+
+
+def test_the_tool_server_image_has_everything_the_settings_need():
+    # config.py imports visitor.py. Without that file every tool server would stop at the start.
+    needed = re.findall(r"^from app\.(\w+) import", (ROOT / "app" / "config.py").read_text(encoding="utf-8"), re.MULTILINE)
+    dockerfile = (ROOT / "docker" / "mcp.Dockerfile").read_text(encoding="utf-8")
+    assert needed and all(f"app/{name}.py" in dockerfile for name in needed)

@@ -1,0 +1,58 @@
+# GitHub runs this on its own computers after every push and for every pull request.
+# It needs no keys and makes no LLM request: fake LLM, mock data, and a recorded trip.
+# So there is nothing to steal here, and it never uses our 100 free requests a day.
+
+name: CI
+on: [push, pull_request]
+
+# The workflow may only read the code, not change the repository.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:  # An empty database, only for this run. So this password protects nothing.
+        image: pgvector/pgvector:1.0.0-pg18
+        env: {POSTGRES_USER: travel, POSTGRES_PASSWORD: only-for-ci, POSTGRES_DB: travel}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U travel" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+
+      - name: No real keys in the code
+        # The beginnings of keys of Groq, Langfuse and Tavily. grep finds one = this step fails.
+        run: "! grep -rEln 'gsk_[A-Za-z0-9]{20}|[ps]k-lf-[0-9a-f]{8}-|tvly-[A-Za-z0-9-]{20}' --exclude-dir=.git ."
+
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt -c docker/constraints.txt
+
+      - name: Tests
+        run: python -m pytest
+      - name: Eval gate (fails if the safety code got weaker)
+        run: python -m eval.ci_gate
+
+      - uses: actions/cache@v6  # The embedding model, 90 MB. Saved, so we download it only once.
+        with: {path: .models, key: embedding-model-1}
+      - name: Tests with Postgres
+        run: python -m pytest -m postgres
+        env: {DATABASE_URL: "postgresql://travel:only-for-ci@127.0.0.1:5432/travel"}
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: {POSTGRES_PASSWORD: onlyforci, REVIEWS_PASSWORD: onlyforci, LLM_REPLAY: replay, TRACING: "false"}
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - run: docker compose build
+      - run: docker compose up --wait --wait-timeout 240  # Waits until all eight are healthy.
+      - name: Plan and approve the recorded trip
+        run: python3 docker/smoke_test.py
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs --tail 50

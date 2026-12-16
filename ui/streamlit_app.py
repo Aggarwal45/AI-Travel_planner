@@ -7,7 +7,10 @@ import os
 import httpx
 import streamlit as st
 
-API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
+# Only demo/streamlit_demo.py sets DEMO, when it runs this file. It is different for every visitor.
+DEMO = globals().get("DEMO") or {}
+API_URL = DEMO.get("api_url") or os.getenv("API_URL", "http://127.0.0.1:8000")
+RECORDED_REQUEST = DEMO.get("recorded_request", "")  # The one request that a recording can answer.
 
 
 def call_api(method, path, body=None):
@@ -15,7 +18,7 @@ def call_api(method, path, body=None):
     st.session_state.error = None
     try:
         # With real web services a plan can take some minutes.
-        response = httpx.request(method, f"{API_URL}{path}", json=body, timeout=600)
+        response = httpx.request(method, f"{API_URL}{path}", json=body, headers=DEMO.get("headers"), timeout=600)
         answer = response.json()
     except (httpx.RequestError, ValueError):
         st.session_state.error = "I cannot reach the API. Start it with: python -m app.api"
@@ -27,7 +30,8 @@ def call_api(method, path, body=None):
     if isinstance(detail, dict):
         st.session_state.error = detail["message"]
         # The trip is saved, so the page can offer to continue it.
-        st.session_state.stopped = detail["thread_id"] if response.status_code == 503 else None
+        # 503 = a service failed, 429 = the limit of the AI provider is reached.
+        st.session_state.stopped = detail["thread_id"] if response.status_code in (429, 503) else None
     else:
         st.session_state.error = "The API did not accept this input."
 
@@ -37,6 +41,10 @@ def show_plan(trip):
     st.write: those would turn hidden Markdown into links or pictures. st.text shows plain text."""
     if trip["mock_attractions"]:
         st.warning("MOCK DATA: the sightseeing places are sample data, not from the live map. Flights, hotels, reviews, weather and travel times are real.")
+    if trip.get("mock_note"):  # Only in the live version of the demo.
+        st.warning(trip["mock_note"])
+    if "trips_left" in trip:
+        st.caption(f"Live trips left in this session: {trip['trips_left']}")
     budget = trip["budget"]
     if budget:
         total, limit, people = st.columns(3)
@@ -77,6 +85,9 @@ def show_review(trip):
     if st.button("Approve", type="primary"):
         call_api("POST", review, {"action": "approve"})
         st.rerun()
+    if RECORDED_REQUEST:
+        st.caption("With a key you can also ask for a change here. A recording has no answer to that.")
+        return
     # A form sends the text only when the button is pressed. clear_on_submit: not twice.
     with st.form("change", clear_on_submit=True):
         feedback = st.text_input("Or say what to change", placeholder="a cheaper hotel, and no shopping")
@@ -86,19 +97,24 @@ def show_review(trip):
             st.rerun()
 
 
-st.set_page_config(page_title="Travel Planner")
-st.title("Travel Planner")
+if not DEMO:  # The demo has its own title and notes.
+    st.set_page_config(page_title="Travel Planner")
+    st.title("Travel Planner")
 
 with st.form("request"):
-    request = st.text_area("Where do you want to go?", placeholder="Plan 4 days in Dubai, budget 80000 INR")
+    if RECORDED_REQUEST:
+        request = RECORDED_REQUEST
+        st.text(f"The recorded request:\n{request}")
+    else:
+        request = st.text_area("Where do you want to go?", placeholder="Plan 4 days in Dubai, budget 80000 INR")
     if st.form_submit_button("Plan my trip") and request.strip():
         st.session_state.trip = None
         st.session_state.stopped = None
         with st.spinner("Searching flights, hotels and weather, then planning the days..."):
             call_api("POST", "/plan", {"request": request})
 
-with st.sidebar:
-    with st.form("open"):
+if not DEMO:  # The demo has no database, so it keeps no trips.
+    with st.sidebar, st.form("open"):
         thread_id = st.text_input("Open a saved trip", placeholder="trip id")
         if st.form_submit_button("Open") and thread_id.strip():
             call_api("GET", f"/plan/{thread_id.strip()}")
