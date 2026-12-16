@@ -12,7 +12,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app import config
 from mcp_servers import pgvector_store, retrieval
-from mcp_servers.common import fetch_json, find_by_name, load_mock
+from mcp_servers.common import fetch_json, find_by_name, load_mock, run_server
 from mcp_servers.tool_cache import ask_once
 
 mcp = FastMCP("hotels", log_level="WARNING")
@@ -151,4 +151,4 @@ def search_reviews(hotel_name: str, city: str, query: str, k: int = 5) -> dict:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    run_server(mcp)

@@ -16,10 +16,12 @@ SERVERS = ["flights", "hotels", "weather", "currency", "maps"]
 
 
 def server_settings(name):
-    """How to start one server."""
+    """How to reach one server."""
+    if config.MCP_URL:  # In Docker every server runs in its own container.
+        return {"transport": "streamable_http", "url": config.MCP_URL.format(name=name)}
     return {
         # stdio = the client starts the server as a separate program and they
-        # talk through its input and output. Phase 10 changes this to HTTP.
+        # talk through its input and output.
         "transport": "stdio",
         "command": sys.executable,  # The Python that is running now (our .venv).
         "args": ["-m", f"mcp_servers.{name}_server"],
@@ -40,6 +42,17 @@ async def open_tools(server_names):
         async with open_tools(["flights", "hotels"]) as tools:
             ...
     """
+    if config.MCP_URL:
+        # Over HTTP every call opens its own connection. Nothing has to start, so it is fast.
+        # With one open session, a single failed call broke that tool until the API restarted,
+        # also when its server was long back.
+        tools = {}
+        for name in server_names:
+            for tool in await load_mcp_tools(None, connection=server_settings(name), handle_tool_errors=False):
+                tools[tool.name] = tool
+        yield tools
+        return
+
     # Why we keep the sessions open: by default the adapter starts a new server
     # program for EVERY tool call. That took 2 to 3 seconds per call, while the
     # tool itself needs a few milliseconds. With one open session per server, we

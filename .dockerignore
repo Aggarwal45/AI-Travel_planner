@@ -1,0 +1,10 @@
+# Docker sends this folder to the builder. First we exclude everything, then we allow what an
+# image needs. So .env with the keys can never end up in an image, and neither can a new file.
+*
+!app/
+!mcp_servers/
+!ui/
+!.streamlit/
+!recordings/
+!docker/constraints.txt
+**/__pycache__/

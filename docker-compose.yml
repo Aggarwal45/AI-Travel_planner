@@ -1,2 +1,153 @@
-# Placeholder: this file is written in Phase 10.
-# It will start all the containers together.
+# Starts the whole system: docker compose up --build     Page: http://127.0.0.1:8501
+# Eight containers: the page, the API, five tool servers and Postgres.
+# Compose reads the values ${...} from .env. Every container gets only the keys it needs.
+
+name: travel-ai
+
+# Shared settings. "&" gives a block a name, "<<: *" copies it.
+x-safe: &safe
+  restart: unless-stopped
+  read_only: true  # The program cannot change its own files ...
+  tmpfs: [/tmp]  # ... only this folder, which is in memory.
+  cap_drop: [ALL]  # No special rights of Linux.
+  security_opt: ["no-new-privileges:true"]
+
+x-mcp: &mcp
+  <<: *safe
+  image: travel-ai-mcp
+  build: {context: ., dockerfile: docker/mcp.Dockerfile}
+  networks: [tools]
+
+x-mcp-settings: &mcp-settings
+  MOCK_MODE: ${MOCK_MODE:-true}
+  TOOL_CACHE: ${TOOL_CACHE:-true}
+  FIXED_TODAY: ${FIXED_TODAY:-}
+  NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT:-}
+
+services:
+  ui:
+    <<: *safe
+    image: travel-ai-ui
+    build: {context: ., dockerfile: docker/ui.Dockerfile}
+    environment:
+      API_URL: http://api:8000  # Containers find each other by the name of the service.
+    # 127.0.0.1 = only this computer. Without it, everybody in your network could open the page.
+    ports: ["127.0.0.1:${UI_PORT:-8501}:8501"]
+    networks: [web]
+    depends_on:
+      api: {condition: service_healthy}
+
+  api:
+    <<: *safe
+    image: travel-ai-api
+    build: {context: ., dockerfile: docker/api.Dockerfile}
+    environment:
+      API_HOST: 0.0.0.0  # Inside the container. "ports" below keeps it private.
+      MCP_URL: http://mcp-{name}:8000/mcp
+      DATABASE_URL: postgresql://travel:${POSTGRES_PASSWORD}@postgres:5432/travel
+      MOCK_MODE: ${MOCK_MODE:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_REPLAY: ${LLM_REPLAY:-off}
+      LLM_CACHE: "false"  # Only for development, and this container cannot write files.
+      MODEL_SUPERVISOR: ${MODEL_SUPERVISOR:-}
+      MODEL_INPUT_GUARDRAIL: ${MODEL_INPUT_GUARDRAIL:-}
+      MODEL_SANITIZER: ${MODEL_SANITIZER:-}
+      MODEL_FLIGHT_AGENT: ${MODEL_FLIGHT_AGENT:-}
+      MODEL_HOTEL_AGENT: ${MODEL_HOTEL_AGENT:-}
+      MODEL_ITINERARY_AGENT: ${MODEL_ITINERARY_AGENT:-}
+      DEFAULT_ORIGIN: ${DEFAULT_ORIGIN:-Delhi}
+      FIXED_TODAY: ${FIXED_TODAY:-}
+      TRACING: ${TRACING:-true}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    networks: [web, tools, data]
+    depends_on:  # Wait until they answer, not only until they have started.
+      postgres: {condition: service_healthy}
+      mcp-flights: {condition: service_healthy}
+      mcp-hotels: {condition: service_healthy}
+      mcp-weather: {condition: service_healthy}
+      mcp-currency: {condition: service_healthy}
+      mcp-maps: {condition: service_healthy}
+
+  mcp-flights:
+    <<: *mcp
+    environment:
+      <<: *mcp-settings
+      SERVER: flights
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+    volumes: ["saved-flights:/srv/.tool_cache"]
+
+  mcp-hotels:
+    <<: *mcp
+    environment:
+      <<: *mcp-settings
+      SERVER: hotels
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      # Its own user and database. See docker/postgres-init.sql.
+      DATABASE_URL: postgresql://reviews:${REVIEWS_PASSWORD}@postgres:5432/reviews
+    volumes: ["saved-hotels:/srv/.tool_cache"]
+    networks: [tools, data]  # The only tool server that can reach Postgres.
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  mcp-weather:
+    <<: *mcp
+    environment: {<<: *mcp-settings, SERVER: weather}
+    volumes: ["saved-weather:/srv/.tool_cache"]
+
+  mcp-currency:
+    <<: *mcp
+    environment: {<<: *mcp-settings, SERVER: currency}
+    volumes: ["saved-currency:/srv/.tool_cache"]
+
+  mcp-maps:
+    <<: *mcp
+    environment:
+      <<: *mcp-settings
+      SERVER: maps
+      ORS_API_KEY: ${ORS_API_KEY:-}
+      ORS_BASE_URL: ${ORS_BASE_URL:-https://api.heigit.org/openrouteservice}
+    volumes: ["saved-maps:/srv/.tool_cache"]
+
+  postgres:
+    # Not the container "travel-postgres" from Phase 6: this one has its own volume and no port
+    # on your computer. Two Postgres programs on one volume would destroy the data.
+    image: pgvector/pgvector:1.0.0-pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: travel
+      POSTGRES_DB: travel
+      # ":?" = stop with this message if the value is missing in .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env (letters and digits only)}
+      REVIEWS_PASSWORD: ${REVIEWS_PASSWORD:?Add REVIEWS_PASSWORD to .env (letters and digits only)}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [data]
+    healthcheck:
+      # -h: while init.sql runs, Postgres does not answer on the network yet.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "travel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+# A container only reaches the containers in its own networks.
+networks:
+  web:
+  tools:
+  data:
+    internal: true  # No way to the internet.
+
+# Volumes stay when containers are removed. "docker compose down -v" deletes them, with all trips.
+volumes:
+  postgres-data:
+  saved-flights:
+  saved-hotels:
+  saved-weather:
+  saved-currency:
+  saved-maps:

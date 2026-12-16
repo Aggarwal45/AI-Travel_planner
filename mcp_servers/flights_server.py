@@ -8,7 +8,7 @@ from datetime import timedelta
 from mcp.server.fastmcp import FastMCP
 
 from app import config
-from mcp_servers.common import fetch_json, load_mock
+from mcp_servers.common import fetch_json, load_mock, run_server
 from mcp_servers.tool_cache import ask_once
 
 # WARNING keeps the terminal quiet. INFO would print a line for every call.
@@ -109,4 +109,4 @@ def search_flights(origin: str, destination: str, date: str, adults: int = 1) ->
 
 
 if __name__ == "__main__":
-    mcp.run()
+    run_server(mcp)

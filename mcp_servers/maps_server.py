@@ -11,7 +11,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 from app import config
-from mcp_servers.common import USER_AGENT, fetch_json, find_by_name, geocode_real, load_mock
+from mcp_servers.common import USER_AGENT, fetch_json, find_by_name, geocode_real, load_mock, run_server
 from mcp_servers.tool_cache import ask_once, is_complete
 
 mcp = FastMCP("maps", log_level="WARNING")
@@ -190,4 +190,4 @@ def travel_time(place_a: str, place_b: str, mode: str = "driving") -> dict:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    run_server(mcp)

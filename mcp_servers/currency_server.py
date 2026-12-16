@@ -6,7 +6,7 @@
 from mcp.server.fastmcp import FastMCP
 
 from app import config
-from mcp_servers.common import fetch_json, find_by_name, load_mock
+from mcp_servers.common import fetch_json, find_by_name, load_mock, run_server
 from mcp_servers.tool_cache import ask_once
 
 mcp = FastMCP("currency", log_level="WARNING")
@@ -63,4 +63,4 @@ def get_daily_cost(city: str) -> dict:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    run_server(mcp)

@@ -28,6 +28,9 @@ async def call_tool(tools, flags, name, **arguments):
         answer = await asyncio.wait_for(tools[name].ainvoke(arguments), TOOL_TIMEOUT_SECONDS)
     except TimeoutError:
         raise ToolException(f"The tool {name} did not answer in time.") from None
+    except ExceptionGroup as error:
+        # The MCP library puts network errors into a group. This happens if a container is down.
+        raise ToolException(f"The server of the tool {name} cannot be reached.") from error
     # An MCP answer is a list of content blocks. Ours is JSON text in the first one.
     return clean_answer(name, json.loads(answer[0]["text"]), flags)
 

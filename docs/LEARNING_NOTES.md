@@ -1049,3 +1049,90 @@ With a recording, the table shows 0 tokens, because no LLM was asked. Set `TRACI
 2. Why must measurements switch the caches off?
 3. Why is it wrong to save the answer `{"remark": "Query timed out"}`?
 4. The agents' seconds add up to more than the time you waited. Why?
+
+---
+
+## Phase 10: Docker and Docker Compose
+
+Phase 9 runs on its own from the frozen copy, so we did Phase 10 now.
+
+### What we built
+
+| File | What it does |
+|---|---|
+| `docker/api.Dockerfile` | The API with the graph and the agents |
+| `docker/mcp.Dockerfile` | One image for all five tool servers. `SERVER` says which one starts |
+| `docker/ui.Dockerfile` | The web page |
+| `docker/postgres-init.sql` | A second database user, only for the review vectors |
+| `docker/constraints.txt` | The exact version of every library |
+| `docker-compose.yml` | Starts the eight containers together |
+| `.dockerignore` | Says what may go into an image. `.env` may not |
+
+### How the data flows
+
+```
+browser -> 127.0.0.1:8501 -> ui -> api -> mcp-flights, mcp-hotels, mcp-weather, mcp-currency, mcp-maps
+                                    |                     |
+                                  postgres (trips)    postgres (review vectors, another user)
+```
+
+### Key ideas
+
+- **Image and container:** an image is the frozen program with its libraries. A container is that image running. Five of our containers run the same image.
+- **Compose** starts all containers in a private network. They find each other by name, for example `http://api:8000`.
+- **A volume** is a folder that stays when a container is removed. Our trips are in one.
+- **A health check** asks a program if it can answer. "Started" is not "ready", so the API waits until Postgres and the tools are healthy.
+- **stdio and HTTP:** on our computer, a tool server is a program that the API starts. In Docker it already runs in another container, so the API calls it over HTTP. Agents did not change at all.
+- **Why one container per tool server?** The tools read text from strangers. If one is attacked, it has only its own key, cannot change its files, and four of the five cannot even reach the database.
+
+### Choices we made
+
+- **A second Postgres, not the one from Phase 6.** Two Postgres programs on one volume would destroy the data. So trips from before are not in the Docker version.
+- **The hotel server has its own database user.** It needs the review vectors, but not the trips. We tested it: opening the trips is refused.
+- **Each container gets its keys by name.** With `env_file: .env`, every container would get every key.
+- **Ports only on `127.0.0.1`**, because there is still no login.
+- **The embedding model is inside the image.** The image is bigger, but the first search needs no download.
+
+### The bug that only Docker showed
+
+We stopped one tool server, started it again, and the tool stayed broken. The connection to it was opened once, and one failed call ended it for good. Our message said "please try again in a minute", but that could never work. Now every call over HTTP opens its own connection, which takes about 37 ms per call. The test stops a real server and starts it again.
+
+### What we measured (one run each, no LLM)
+
+| | |
+|---|---|
+| Building all images the first time | 84 s (the base images and libraries came from the internet) |
+| All eight containers healthy | 26 s |
+| The recorded trip | 3.1 s |
+| Error when a tool server is gone | 9 s, before the fix 151 s |
+| Size of the images | API 368 MB, tools 726 MB, page 811 MB |
+| Memory of all eight containers | about 400 MB, without much work |
+
+### Known limits
+
+- The tool servers have no login. A container in the same network can call them, and an attacked tool server could call the API.
+- Who can use Docker on this computer can read the keys with `docker inspect`.
+- The passwords of Postgres are only used the first time, when the volume is empty. Changing them in `.env` later locks us out.
+- The containers have not run with real services or a real LLM yet.
+- Langfuse does not run in Docker. We use its free cloud version.
+
+### How to run and test it
+
+Add two new lines to `.env`, with two different passwords of letters and digits: `POSTGRES_PASSWORD=...` and `REVIEWS_PASSWORD=...`. Then:
+
+```powershell
+$env:LLM_REPLAY="replay"           # the recorded trip, 0 requests. Without it, every plan is real
+docker compose up --build          # wait for "ui-1 ... You can now view your Streamlit app"
+
+docker compose ps                  # in a second terminal: all must be "healthy"
+docker compose down                # removes the containers, the trips stay
+```
+
+If port 8000 or 8501 is in use, stop the API and the page from Phase 7 first.
+
+### Check your understanding
+
+1. Why do we copy `constraints.txt` before our own code?
+2. What is the difference between `docker compose down` and `docker compose down -v`?
+3. Why does `127.0.0.1` inside a container not work for the page?
+4. What could an attacker do who controls `mcp-flights`? What not?

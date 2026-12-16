@@ -71,6 +71,14 @@ def today():
     return date.fromisoformat(FIXED_TODAY) if FIXED_TODAY else date.today()
 
 
+# Only for Docker. Where the tool servers are, e.g. http://mcp-{name}:8000/mcp
+# Empty = start them on this computer as separate programs.
+MCP_URL = os.getenv("MCP_URL", "")
+# true = a tool server waits for requests over HTTP. false = it talks to the program that started it.
+MCP_HTTP = os.getenv("MCP_HTTP", "false").strip().lower() == "true"
+# 127.0.0.1 = only this computer can reach the API, because it has no login.
+API_HOST = os.getenv("API_HOST", "127.0.0.1")
+
 # Used in later phases. They can stay empty for now.
 NOMINATIM_USER_AGENT = os.getenv("NOMINATIM_USER_AGENT", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")

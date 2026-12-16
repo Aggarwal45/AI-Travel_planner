@@ -104,3 +104,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** The supervisor now reports `cheaper`, and code filters hotels and flights by price. If nothing is cheaper, the plan says so. The validator also checks price words in reasons against the real prices.
 - **Result:** In 1 of 1 real retests, the hotel changed to INR 23,700 and the total fell from INR 276,394 to INR 247,594. How reliable this is: not measured.
 - **Learned:** The LLM understood the wish for a cheaper hotel but still preferred another goal, and nothing warned the user. Hard requirements like price must be enforced by code, with the LLM only reporting what the user wants.
+
+## [Phase 8] The privacy filter removed trip ids from the traces (2026-12-16)
+- **Observed:** In the first trace in Langfuse, the session was called `phase8-check-[removed]`. The privacy filter took the number in the trip id for a phone number.
+- **Evidence:** I sent one mock trip and read it back: all 70 steps arrived and no email address or phone number was in it, but the trip id was damaged. All 411 tests had passed before. My privacy test used the id `trip-1`, which can never look like a phone number.
+- **Options considered:**
+  1. Make the phone number rule stricter. Rejected: it could then miss real phone numbers.
+  2. Use trip ids without digits. Rejected: it changes every trip because of one filter.
+  3. Leave the trip id out of the filter. Chosen because our own code makes this id, so it contains no private data.
+- **Changed:** `app/tracing.py` no longer cleans the field with the trip id. A new test uses an id that looks like a phone number.
+- **Result:** The new test passes. A second trace in Langfuse: not checked yet.
+- **Learned:** All tests passed, but reading a real trace showed the privacy filter was removing trip ids that looked like phone numbers. Looking at real output catches bugs that tests written from my own assumptions miss.

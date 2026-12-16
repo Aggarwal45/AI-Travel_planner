@@ -153,6 +153,5 @@ async def continue_plan(thread_id: str):
 
 
 if __name__ == "__main__":
-    # 127.0.0.1 = only this computer. There is no login, so do not open it to the network.
     # Not "uvicorn app.api:app": on Windows, Postgres needs the event loop from run().
-    run(uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8000)).serve())
+    run(uvicorn.Server(uvicorn.Config(app, host=config.API_HOST, port=8000)).serve())

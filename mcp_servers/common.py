@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 
 import httpx
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import JSONResponse
 
 from app import config
 from mcp_servers.tool_cache import ask_once
@@ -80,3 +82,27 @@ def geocode_real(place):
         "latitude": float(results[0]["lat"]),
         "longitude": float(results[0]["lon"]),
     }
+
+
+def run_server(mcp):
+    """Start one tool server. Every server file ends with this."""
+    if not config.MCP_HTTP:
+        mcp.run()  # stdio: it talks to the program that started it.
+        return
+
+    # In Docker: wait for requests over the network of the containers.
+    mcp.settings.host = "0.0.0.0"
+    mcp.settings.port = 8000
+    # Every request stands alone. So the API can go on after this container was restarted.
+    mcp.settings.stateless_http = True
+    # Answer only if we are called by one of these names. This stops a trick (DNS rebinding)
+    # where a web page in your browser talks to a program on your computer.
+    mcp.settings.transport_security = TransportSecuritySettings(
+        allowed_hosts=[f"mcp-{mcp.name}:8000", "localhost:8000"]
+    )
+
+    @mcp.custom_route("/health", methods=["GET"])
+    async def health(request):
+        return JSONResponse({"status": "ok"})
+
+    mcp.run(transport="streamable-http")
