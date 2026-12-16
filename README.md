@@ -2,8 +2,12 @@
 
 ![CI](https://github.com/Aggarwal45/AI-Travel_planner/actions/workflows/ci.yml/badge.svg)
 
+**Try it online: https://ai-travelplanner1.streamlit.app/** (no key needed for the recorded demo)
+
+The app sleeps after 12 hours without visitors. If it is asleep, click the button on the page to wake it. That takes about a minute.
+
 A student project: several AI agents work together to plan a trip, with safety checks and evaluation.
-Work in progress. Done so far: Phase 0 (setup and a first small graph), Phase 1 (MCP tool servers with mock data), Phase 2 (flight, hotel and weather agents that run in parallel), Phase 3 (a supervisor that runs only the agents a request needs), Phase 4 (a budget and a day-by-day plan), Phase 5 (safety layers against bad requests, fake reviews and broken plans), Phase 5b (a review search by meaning, measured against a keyword search), Phase 6 (you approve the plan or ask for changes, and trips are saved in Postgres), Phase 7 (a web API and a web page; one whole trip ran with the real LLM and real services, but with mock sightseeing places, because the free map servers were down), the first part of Phase 8 (tracing with Langfuse, tokens and cost per agent, saved answers of the web services; the cost comparison is not measured yet) Phase 10 (everything in Docker, started with one command) and the first part of Phase 11 (automatic checks on GitHub without any keys, and a public demo for Streamlit Cloud, recorded or live with the visitor's own Groq key, that is not online yet).
+Work in progress. Done so far: Phase 0 (setup and a first small graph), Phase 1 (MCP tool servers with mock data), Phase 2 (flight, hotel and weather agents that run in parallel), Phase 3 (a supervisor that runs only the agents a request needs), Phase 4 (a budget and a day-by-day plan), Phase 5 (safety layers against bad requests, fake reviews and broken plans), Phase 5b (a review search by meaning, measured against a keyword search), Phase 6 (you approve the plan or ask for changes, and trips are saved in Postgres), Phase 7 (a web API and a web page; one whole trip ran with the real LLM and real services, but with mock sightseeing places, because the free map servers were down), the first part of Phase 8 (tracing with Langfuse, tokens and cost per agent, saved answers of the web services; the cost comparison is not measured yet), Phase 10 (everything in Docker, started with one command) and the first part of Phase 11 (automatic checks on GitHub without any keys, and a public demo on Streamlit Cloud, recorded or live with the visitor's own Groq key).
 
 ## Run it (Windows PowerShell)
 
@@ -23,7 +27,7 @@ copy .env.example .env      # then add your LLM_API_KEY to .env
 
 ## The public demo
 
-It needs no `.env` and never uses your keys from there. On the page you choose:
+It is online at https://ai-travelplanner1.streamlit.app/ and you can also start it on your own computer. It needs no `.env` and never uses your keys from there. On the page you choose:
 
 - **Recorded demo:** plays back one recorded trip with mock data, without any key.
 - **Live, with your own Groq key:** plans your own trip to Dubai, Goa, Paris or Singapore, at most 3 per session. The AI, the weather and the exchange rates are real. Flights, hotels, reviews and places are mock data. The key is used only in your session and never saved, logged or shown.

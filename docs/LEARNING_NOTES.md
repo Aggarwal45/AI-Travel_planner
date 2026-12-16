@@ -1156,7 +1156,7 @@ If port 8000 or 8501 is in use, stop the API and the page from Phase 7 first.
 
 ## Phase 11: CI and deployment
 
-The CI and the public demo are built and tried on our own computer. The CI has not run on GitHub yet, and the demo is not online yet.
+The CI runs on GitHub: the run of 2026-12-16 was green. The demo is online at https://ai-travelplanner1.streamlit.app/
 
 ### What we built
 

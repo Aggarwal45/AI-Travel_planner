@@ -136,3 +136,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** The map tool now says `source: "mock data"` or `source: "OpenStreetMap"`. The plan and the page show a note. One new test checks the tool's answer, another checks the page.
 - **Result:** In 1 of 1 real trips, the mark was in the plan and on the page. Whether a test covers every field of every tool: not checked.
 - **Learned:** The sanitizer silently dropped a field it didn't know, so the mock-data mark would have vanished from the plan without any error; only a test caught it. Any safety layer that removes unknown data must be tested to keep the fields we rely on.
+
+## [Phase 11] Two visitors took answers from each other's trip (2026-12-16)
+- **Observed:** Before putting the demo online, we started the recorded trip twice at the same moment. One of the two visitors got an error instead of a plan.
+- **Evidence:** It happened in a small script with 2 trips at once, fake tools and 0 requests. The recorded answers were in one variable for the whole program, so both trips took answers from the same list. No test had noticed it, because every test planned one trip at a time.
+- **Options considered:**
+  1. Let only one visitor plan at a time. Rejected: everybody else would have to wait.
+  2. Keep one list of answers per trip id. Rejected: every agent would have to pass the id on.
+  3. Use a `ContextVar`, which has its own value for every request. Chosen because the agents did not have to change.
+- **Changed:** `app/llm_replay.py` keeps the recording of a trip in a `ContextVar`. A new test starts two trips at the same moment. The Groq key of a visitor in live mode is kept in the same way, in `app/visitor.py`.
+- **Result:** In the same script, 2 of 2 trips got the same correct total (INR 276,394). On our own computer, 4 of 4 browser visitors got their plan at the same moment, and later 5 of 5 (3 live with a fake Groq server, 2 recorded). Several visitors at once on Streamlit Cloud: not measured.
+- **Learned:** Everything worked with one user, and the bug only appeared when two people used the app at the same moment. Before an app goes public, I must test it with several users at once, because shared variables can mix their data.
