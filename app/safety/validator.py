@@ -105,6 +105,13 @@ def check_complete(state):
     ]
 
 
+def check_map(state):
+    """No agents: the user decides, and planning again would only cost requests."""
+    if not state.get("map_failed"):
+        return []
+    return [problem("map", "The map service did not answer, so sightseeing places are missing.", [])]
+
+
 def check_days(state):
     trip = state["trip_constraints"]
     first_day = date.fromisoformat(trip["start_date"])
@@ -215,7 +222,7 @@ def check_reasons(state):
 
 
 CHECKS = [
-    check_budget, check_cheaper, check_complete, check_days, check_arrival,
+    check_budget, check_cheaper, check_complete, check_map, check_days, check_arrival,
     check_repeats, check_travel, check_grounding, check_tips, check_reasons,
     check_price_claims,
 ]

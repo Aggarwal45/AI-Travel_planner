@@ -68,6 +68,12 @@ def test_a_saved_trip_can_be_opened_again(page):
     assert new_page.metric[0].value == "INR 66,367"
 
 
+def test_a_400_shows_its_reason(page, monkeypatch):
+    plan(page)
+    press(page, "Request changes")  # Without any text.
+    assert "Please say what you want to change." in all_text(page)
+
+
 def test_no_api_gives_a_clear_message(monkeypatch):
     def refuse(*arguments, **options):
         raise httpx.ConnectError("refused")

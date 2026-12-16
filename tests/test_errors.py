@@ -6,9 +6,13 @@ import httpx
 import pytest
 from langchain_core.tools import ToolException
 
+from app import llm
 from app.agents import common, itinerary
+from app.graph import build_graph
 from mcp_servers import common as servers
+from mcp_servers import maps_server
 from mcp_servers.maps_server import travel_time
+from tests.fakes import FAKE_TOOLS, FakeLLM
 
 
 def answer_with(monkeypatch, *answers):
@@ -81,3 +85,59 @@ def test_travel_time_also_takes_coordinates():
     burj = next(a for a in servers.load_mock("maps.json")["cities"]["Dubai"]["attractions"] if a["name"] == "Burj Khalifa")
     by_position = travel_time(itinerary.position(hotel), itinerary.position(burj))
     assert by_position["minutes"] == by_name["minutes"]
+
+
+def overpass_place(name, languages, **more):
+    tags = {"name": name, "tourism": "attraction", **{f"name:x{n}": name for n in range(languages)}}
+    return {"tags": tags, "lat": 1.0, "lon": 2.0, **more}
+
+
+@pytest.fixture
+def real_map(monkeypatch):
+    """Real mode for the map, with made-up answers. Returns the list of questions."""
+    questions = []
+
+    def ask(query):
+        questions.append(query)
+        museum = {"tags": {"name": "Musee", "name:en": "Museum", "tourism": "museum"}, "center": {"lat": 3.0, "lon": 4.0}}
+        return {"elements": [overpass_place("A tree", 0), museum, overpass_place("Tower", 50), overpass_place("Tower", 9)]}
+
+    maps_server.places_near.cache_clear()
+    monkeypatch.setattr(maps_server.config, "MOCK_MODE", False)
+    monkeypatch.setattr(maps_server, "geocode_real", lambda city: {"latitude": 1.0, "longitude": 2.0})
+    monkeypatch.setattr(maps_server, "ask_overpass", ask)
+    yield questions
+    maps_server.places_near.cache_clear()
+
+
+def test_famous_places_come_first_and_one_question_is_enough(real_map):
+    places = maps_server.find_attractions("Paris", "sightseeing")["attractions"]
+    assert [place["name"] for place in places] == ["Tower", "A tree"]
+    assert maps_server.find_attractions("Paris", "museum")["attractions"] == [
+        {"name": "Museum", "category": "museum", "latitude": 3.0, "longitude": 4.0}
+    ]
+    assert maps_server.find_attractions("Paris", "beach")["attractions"] == []
+    assert len(real_map) == 1
+
+
+def test_the_next_map_server_is_tried_and_mail_ru_is_the_last(monkeypatch):
+    calls = answer_with(monkeypatch, 504, httpx.ReadTimeout("slow"), 200)
+    assert maps_server.ask_overpass("a question") == {"ok": True}
+    assert calls == maps_server.OVERPASS_URLS
+    assert "overpass-api.de" in calls[0] and "kumi" in calls[1] and "mail.ru" in calls[2]
+
+
+def test_a_broken_map_does_not_stop_the_trip(monkeypatch):
+    calls = []
+
+    class Broken:
+        async def ainvoke(self, arguments):
+            calls.append(arguments)
+            raise ToolException("the map is busy")
+
+    monkeypatch.setattr(llm, "get_llm", FakeLLM)
+    graph = build_graph({**FAKE_TOOLS, "find_attractions": Broken()})
+    result = asyncio.run(graph.ainvoke({"user_query": "Plan 4 days in Dubai, budget 80000 INR"}))
+    assert len(calls) == 1  # It does not wait for every category, and it does not plan again.
+    assert [p["check"] for p in result["plan_problems"]] == ["map"]
+    assert "sightseeing places are missing" in result["final_text"] and len(result["itinerary_plan"]) == 4

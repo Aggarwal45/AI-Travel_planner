@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from app import api, llm, planner
+from app import api, config, llm, planner
 from app.safety.output_guardrail import clean_data
 from tests.fakes import FAKE_TOOLS, FakeLLM
 
@@ -80,6 +80,48 @@ def test_approving_twice_is_refused(client):
     client.post(url, json={"action": "approve"})
     again = client.post(url, json={"action": "approve"})
     assert again.status_code == 400 and "not waiting" in again.json()["detail"]["message"]
+
+
+def test_every_400_is_logged_with_its_reason(client, caplog):
+    trip = client.post("/plan", json=REQUEST).json()
+    url = f"/plan/{trip['thread_id']}/review"
+    answer = client.post(url, json={"action": "request_changes", "feedback": " "})
+    reason = answer.json()["detail"]["message"]
+    assert answer.status_code == 400 and reason == "Please say what you want to change."
+    assert f"400 for trip {trip['thread_id']}: {reason}" in caplog.text
+
+
+def test_the_reason_never_contains_secrets(client, monkeypatch, caplog):
+    monkeypatch.setenv("SERPAPI_API_KEY", "abcd1234efgh")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://travel:pass-word-9@127.0.0.1/travel")
+
+    async def fail(*arguments):
+        raise ValueError("Wrong: abcd1234efgh,\n pass-word-9, https://api.example/x?key=1")
+
+    monkeypatch.setattr(planner, "start", fail)
+    answer = client.post("/plan", json=REQUEST)
+    assert answer.status_code == 400
+    assert answer.json()["detail"]["message"] == "Wrong: [hidden], [hidden], [removed]"
+    for secret in ["abcd1234efgh", "pass-word-9", "api.example"]:
+        assert secret not in caplog.text
+
+
+def test_a_library_error_is_named_but_its_text_is_not_shown(client, monkeypatch, caplog):
+    async def fail(*arguments):
+        raise UnicodeError("raw data")
+
+    monkeypatch.setattr(planner, "start", fail)
+    answer = client.post("/plan", json=REQUEST)
+    assert "UnicodeError" in answer.text and "raw data" not in answer.text + caplog.text
+
+
+def test_a_change_in_replay_mode_does_not_break_the_trip(client, monkeypatch):
+    trip = client.post("/plan", json=REQUEST).json()
+    monkeypatch.setattr(config, "LLM_REPLAY", "replay")
+    url = f"/plan/{trip['thread_id']}/review"
+    refused = client.post(url, json={"action": "request_changes", "feedback": "a cheaper hotel"})
+    assert refused.status_code == 400 and "only approve" in refused.json()["detail"]["message"]
+    assert client.post(url, json={"action": "approve"}).json()["status"] == "finished"
 
 
 def test_a_trip_that_is_being_planned_cannot_be_started_again(client):

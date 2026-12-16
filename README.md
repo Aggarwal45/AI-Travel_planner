@@ -1,7 +1,7 @@
 # Safe Multi-Agent Travel Planner
 
 A student project: several AI agents work together to plan a trip, with safety checks and evaluation.
-Work in progress. Done so far: Phase 0 (setup and a first small graph), Phase 1 (MCP tool servers with mock data), Phase 2 (flight, hotel and weather agents that run in parallel), Phase 3 (a supervisor that runs only the agents a request needs), Phase 4 (a budget and a day-by-day plan), Phase 5 (safety layers against bad requests, fake reviews and broken plans), Phase 5b (a review search by meaning, measured against a keyword search), Phase 6 (you approve the plan or ask for changes, and trips are saved in Postgres) and the mock part of Phase 7 (a web API and a web page; the real travel services are not tested yet).
+Work in progress. Done so far: Phase 0 (setup and a first small graph), Phase 1 (MCP tool servers with mock data), Phase 2 (flight, hotel and weather agents that run in parallel), Phase 3 (a supervisor that runs only the agents a request needs), Phase 4 (a budget and a day-by-day plan), Phase 5 (safety layers against bad requests, fake reviews and broken plans), Phase 5b (a review search by meaning, measured against a keyword search), Phase 6 (you approve the plan or ask for changes, and trips are saved in Postgres) and the mock part of Phase 7 (a web API and a web page; flights, hotels, reviews and travel times are tested alone, a whole trip with real services is not).
 
 ## Run it (Windows PowerShell)
 

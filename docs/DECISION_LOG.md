@@ -93,3 +93,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `search_reviews` makes one embedding search per wish. BM25 and random stay only in the measurement. I corrected 5 of the 30 labels after the first results were known. Claude pointed them out, and I read them again and confirmed they were slips.
 - **Result:** With the original labels, recall@5 was 0.89 for one search per wish, 0.83 for one search and 0.17 for BM25, so the conclusion is the same. Both versions are in `eval/results/retrieval.md`. Claude wrote the questions, often with other words than the reviews, which is harder for BM25. Real reviews: not measured.
 - **Learned:** Meaning-based search found far more relevant reviews than keyword search, but my synthetic reviews may favour it, and I corrected 5 labels after seeing results, so I report both label versions openly.
+
+## [Phase 6] Asking for a cheaper hotel kept the most expensive one (2026-12-16)
+- **Observed:** I asked for "a cheaper hotel, and no shopping". The shopping was removed, but the plan kept the most expensive hotel, without a warning.
+- **Evidence:** The plan kept Hôtel Petit Louvre (INR 52,500), although hotels for INR 23,700 and INR 32,400 were in the list. It also called the INR 32,400 hotel "cheapest", which was false. Both runs are in `eval/results/phase6_change.txt`.
+- **Options considered:**
+  1. Write a stronger prompt. Rejected: the LLM can still prefer another goal.
+  2. Let the user notice it in the review. Rejected: nothing points to the problem.
+  3. The LLM only reports that the user wants something cheaper, and code removes the options that are not cheaper. Chosen because code applies the rule every time.
+- **Changed:** The supervisor now reports `cheaper`, and code filters hotels and flights by price. If nothing is cheaper, the plan says so. The validator also checks price words in reasons against the real prices.
+- **Result:** In 1 of 1 real retests, the hotel changed to INR 23,700 and the total fell from INR 276,394 to INR 247,594. How reliable this is: not measured.
+- **Learned:** The LLM understood the wish for a cheaper hotel but still preferred another goal, and nothing warned the user. Hard requirements like price must be enforced by code, with the LLM only reporting what the user wants.

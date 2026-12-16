@@ -152,7 +152,7 @@ The first one is the most dangerous kind of bug: no error, just the wrong weathe
 ### Known limits
 
 - **Real flights, hotels, reviews and travel time are written from the API docs but have never been run**, because their keys come in Phase 7.
-- **Real `find_attractions` has not been seen working yet.** Both public Overpass servers were down on 2026-12-15. We will try again later.
+- **Real `find_attractions` has not been seen working yet.** Both public Overpass servers were down on 2026-12-15. See Phase 7 for what we did about it.
 - Every tool call takes about 2 seconds on this laptop, because the client starts a new server program each time. (Fixed in Phase 2.)
 - We skipped the optional flight-status tool (AviationStack).
 - There is no caching yet. That is Phase 8.
@@ -867,7 +867,7 @@ The container: `docker stop travel-postgres` and `docker start travel-postgres`.
 
 ## Phase 7: API and web page
 
-The parts below work with mock data. The real services (SerpApi, Tavily, OpenRouteService) are not tested yet.
+The parts below work with mock data. The real services were tested one by one, but no whole trip has used them with a real LLM yet.
 
 ### What we built
 
@@ -897,6 +897,7 @@ browser -> Streamlit page -> HTTP -> app/api.py -> app/planner.py -> the graph -
 - **Error codes have a meaning:** 400 = your input is wrong, 404 = no such trip, 409 = this trip is busy, 503 = a service failed, try again.
 - **Retry only what can get better.** A 503 is often gone a second later. A 401 (wrong key) stays, and after a 429 (too many requests) asking again at once makes it worse.
 - **The details of an error stay in our log.** The user gets a short message, because an error text can contain addresses of services.
+- **Every 400 has a reason, in the API's log and on the page.** Our first version logged only "400 Bad Request", so nobody could see that a copied request differed from the recorded one. Keys, passwords and links are removed from the reason first.
 - **Untrusted text is shown as plain text.** A hidden Markdown picture in a hotel name could send data to a stranger as soon as the page shows it. So the page never uses `st.markdown` for such text, and the API cleans every text it sends.
 
 ### Choices we made
@@ -910,8 +911,42 @@ browser -> Streamlit page -> HTTP -> app/api.py -> app/planner.py -> the graph -
 
 - There is no login. Everybody who can reach the API can use your free requests, so it only listens on your own computer (`127.0.0.1`).
 - There are no progress messages. You only see that it is working.
+- The free map servers (Overpass) are often busy. Then the plan has no sightseeing, and it says so.
+- Tavily finds web pages about a hotel, not single reviews. Some are advertising, or about how reviews work.
+- Real flights work only for the 6 cities in `AIRPORTS` (`mcp_servers/flights_server.py`) or with a 3-letter airport code.
 - If Postgres restarts while the API runs, restart the API too.
 - `busy` only works inside one API program. Two API programs could run the same trip at the same time.
+
+### What we learned from the real services (2026-12-16)
+
+We called each service alone, without any LLM: 3 SerpApi searches, 1 Tavily search, 2 OpenRouteService calls.
+
+- **All three work.** SerpApi found 15 flights and 20 hotels, Tavily 10 web pages, OpenRouteService 4.0 km and 12 minutes from the Louvre to the Eiffel Tower.
+- **The flight price is for all adults together.** The same 8 flights cost twice as much for 2 adults as for 1. The documentation does not say it. With a wrong guess, every total would be wrong.
+- **Then we rehearsed a whole trip** with a fake LLM and the saved answers. It failed, because the map servers were down. Now a broken map only leaves out the sightseeing.
+- **The first answer is not the best answer.** For Paris, the map gave a marker stone, a tree and a fountain first. We now sort by how many languages a name is translated into, so the Eiffel Tower comes first.
+- **One question instead of five.** We ask the map for all categories at once and remember the answer while the program runs.
+
+### All external servers we use
+
+With `MOCK_MODE=true`, the app only contacts Groq (and not even Groq with `LLM_REPLAY=replay`).
+
+| Server | What for | What it receives | Key |
+|---|---|---|---|
+| `api.groq.com` | The LLM | The user's request, search results, review texts | yes |
+| `serpapi.com` | Flights and hotels (Google) | Cities, dates, number of adults | yes |
+| `api.tavily.com` | Web pages with hotel reviews | Hotel name and city | yes |
+| `api.heigit.org` | Travel times (OpenRouteService) | Coordinates of the hotel and the places | yes |
+| `nominatim.openstreetmap.org` | Coordinates of a city | The city name, sometimes a place name | no |
+| `overpass-api.de` | Sightseeing places, 1st choice | Coordinates of the city | no |
+| `overpass.kumi.systems` | The same, 2nd choice: a community mirror | Coordinates of the city | no |
+| `maps.mail.ru` | The same, last choice: a mirror run by the company behind Mail.ru, in Russia | Coordinates of the city | no |
+| `api.open-meteo.com`, `archive-api.open-meteo.com` | Forecast, and the weather of past years | Coordinates and dates | no |
+| `api.frankfurter.dev` | Exchange rates | Two currency codes | no |
+
+The review search also downloads its embedding model once, into `.models`. After that it runs on our computer.
+
+Every server sees our internet address. Only Groq gets the user's own words, so a user should not write personal data into a request.
 
 ### How to run and test it
 
@@ -926,7 +961,7 @@ $env:LLM_REPLAY="replay"
 .venv\Scripts\streamlit run ui/streamlit_app.py
 ```
 
-With the recording, use exactly this request: `Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families.`
+With the recording, use this request (extra spaces or a missing dot do not matter, other words do): `Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families.`
 You can approve it, but not change it. Stop both with Ctrl+C. The API can also be tried alone at http://127.0.0.1:8000/docs.
 
 ### Check your understanding

@@ -4,6 +4,7 @@
 # same prompt, and some prompts contain today's date.
 
 import json
+import re
 from datetime import date
 
 from app import config
@@ -12,6 +13,12 @@ RECORDING_FILE = config.PROJECT_ROOT / "recordings" / "trip.json"
 
 # The trip we are recording or replaying now.
 trip = {}
+
+
+def words(text):
+    # Copying a request easily adds a space, a line break or a quote mark, or loses the last dot.
+    # That does not change the trip. Another city, number or wish does.
+    return re.findall(r"\w+", text.lower())
 
 
 def start_trip(user_query):
@@ -26,8 +33,11 @@ def start_trip(user_query):
         trip.update(json.loads(RECORDING_FILE.read_text(encoding="utf-8")))
         # The replies contain option numbers. "Option 2" for Dubai would point to
         # a different hotel in Goa, so a recording only fits its own request.
-        if trip["user_query"] != user_query:
-            raise ValueError(f'The recording only works for this request: "{trip["user_query"]}"')
+        if words(trip["user_query"]) != words(user_query):
+            raise ValueError(
+                "Replay mode knows only one request, and yours has other words. "
+                f'The recording only works for this request: "{trip["user_query"]}"'
+            )
 
 
 def record_reply(agent, model, reply):
@@ -38,7 +48,8 @@ def record_reply(agent, model, reply):
 
 def next_reply(agent, schema):
     """Return (reply, model) for the next recorded call of this agent."""
-    replies = trip["replies"].get(agent)
+    # trip is empty if the program restarted after the trip began.
+    replies = trip.get("replies", {}).get(agent)
     if not replies:
         raise ValueError(f"The recording has no reply left for {agent}. Record the trip again.")
     saved = replies.pop(0)

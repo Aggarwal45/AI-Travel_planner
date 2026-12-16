@@ -5,6 +5,7 @@
 import os
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -16,6 +17,21 @@ load_dotenv(PROJECT_ROOT / ".env")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+
+
+def hide_secrets(text):
+    """Replace every key and password from .env, for text that goes to a log or to the user."""
+    for name, value in os.environ.items():
+        values = [value]
+        if name == "DATABASE_URL" and value:
+            # An error can name the password without the rest of the address.
+            values.append(urlsplit(value).password or "")
+        elif not name.endswith(("_KEY", "_PASSWORD", "_TOKEN")):
+            continue
+        for secret in values:
+            if len(secret) >= 4:  # Replacing a very short value would destroy normal words.
+                text = text.replace(secret, "[hidden]")
+    return text
 
 
 def model_for(agent):

@@ -13,8 +13,9 @@ from app.safety.sanitizer import clean_answer
 from app.safety.validator import wrong_price_claim
 
 MAX_CHOICES = 3
-# Longer than the 3 attempts of 30 seconds in mcp_servers/common.py, so this only stops a tool that hangs.
-TOOL_TIMEOUT_SECONDS = 100
+# Longer than 3 attempts of 30 seconds (mcp_servers/common.py) or 3 map servers of 40 seconds
+# (mcp_servers/maps_server.py), so this only stops a tool that hangs.
+TOOL_TIMEOUT_SECONDS = 150
 
 
 async def call_tool(tools, flags, name, **arguments):

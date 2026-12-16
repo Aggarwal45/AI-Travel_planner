@@ -48,6 +48,7 @@ class TravelState(TypedDict, total=False):
     found_flights: list
     found_hotels: list
     found_places: list
+    map_failed: bool  # True = the map did not answer, so places are missing
 
     flight_results: list
     hotel_results: list

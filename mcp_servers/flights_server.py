@@ -86,8 +86,8 @@ def search_real(origin, destination, date, adults):
             "arrival": last_leg["arrival_airport"]["time"],
             "duration_minutes": option["total_duration"],
             "stops": len(option["flights"]) - 1,
-            # To check in Phase 7 with adults=2: the SerpApi docs do not say
-            # if this is the total or the price per person.
+            # For all adults together. The SerpApi docs do not say it, so we measured it:
+            # the same 8 flights cost twice as much for 2 adults as for 1 (2026-12-16).
             "total_price": option["price"],
         })
     return flights

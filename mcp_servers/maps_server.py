@@ -4,6 +4,8 @@
 
 import math
 import re
+import sys
+from functools import cache
 
 from mcp.server.fastmcp import FastMCP
 
@@ -27,9 +29,14 @@ MODES = {"driving": "driving-car", "walking": "foot-walking"}
 # Used in mock mode to estimate travel time.
 SPEED_KMH = {"driving": 30, "walking": 5}
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-# The main Overpass server is often too busy, so we keep a second one.
-OVERPASS_BACKUP_URL = "https://overpass.kumi.systems/api/interpreter"
+# Free public servers with the same OpenStreetMap data. They are often busy, so we try them in
+# this order. They only get the coordinates of the city, nothing about the user.
+OVERPASS_URLS = [
+    "https://overpass-api.de/api/interpreter",  # the main server
+    "https://overpass.kumi.systems/api/interpreter",  # a well-known community mirror
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",  # last choice, run by the company behind Mail.ru
+]
+MAX_PLACES = 15  # per category
 
 
 def geocode_mock(place):
@@ -65,34 +72,50 @@ def distance_km(a, b):
 
 
 def ask_overpass(query):
-    """Send a query to Overpass, and try the backup server if the first one fails."""
-    options = {"data": {"data": query}, "headers": {"User-Agent": USER_AGENT}}
-    try:
-        # No retries here: the second server is our retry, and it is faster.
-        return fetch_json("POST", OVERPASS_URL, retries=0, **options)
-    except RuntimeError:
-        return fetch_json("POST", OVERPASS_BACKUP_URL, **options)
+    """Send a query to the first Overpass server that answers."""
+    for url in OVERPASS_URLS:
+        try:
+            # No retries here: the next server is our retry. All three together must stay
+            # below the limit for one tool, TOOL_TIMEOUT_SECONDS in app/agents/common.py.
+            return fetch_json(
+                "POST", url, retries=0, timeout=40, data={"data": query}, headers={"User-Agent": USER_AGENT}
+            )
+        except RuntimeError as error:
+            # Not print(): MCP uses the normal output.
+            print(f"Map server failed: {error}", file=sys.stderr)
+    raise RuntimeError("No map server answered")
 
 
-def find_attractions_real(city, category):
+def fame(place):
+    """In how many languages the name is translated. Without this we got a tree and a
+    fountain in Paris, but not the Eiffel Tower."""
+    return sum(key.startswith("name:") for key in place["tags"])
+
+
+@cache  # Places do not move: one question per city, also when we plan again.
+def places_near(city):
+    """Return {category: [attractions]}, the famous ones first."""
     place = geocode_real(city)
-    key, value = CATEGORIES[category]
     near = f"(around:10000,{place['latitude']},{place['longitude']})"  # 10 km
+    # All categories in one question: the free servers are often busy, so we ask only once.
     # Famous places have a Wikidata entry, so asking for it removes unknown ones.
-    # Small places are stored as points (node), big ones as outlines (way).
-    tags = f'["{key}"="{value}"]["name"]["wikidata"]'
-    query = f"[out:json][timeout:25];(node{tags}{near};way{tags}{near};);out center tags 15;"
+    # Small places are stored as points (node), big ones as outlines (way): nw = both.
+    parts = [f'nw["{key}"="{value}"]["name"]["wikidata"]{near};' for key, value in CATEGORIES.values()]
+    query = f"[out:json][timeout:35];({''.join(parts)});out center tags;"
+    found = sorted(ask_overpass(query)["elements"], key=fame, reverse=True)
 
-    attractions = []
-    for item in ask_overpass(query)["elements"]:
-        point = item.get("center", item)  # A way has its middle point in "center".
-        attractions.append({
-            "name": item["tags"].get("name:en", item["tags"]["name"]),
-            "category": category,
-            "latitude": point["lat"],
-            "longitude": point["lon"],
-        })
-    return attractions
+    places = {}
+    for category, (key, value) in CATEGORIES.items():
+        by_name = {}  # The same place can be stored twice, as a point and as an outline.
+        for item in found:
+            if item["tags"].get(key) == value:
+                name = item["tags"].get("name:en", item["tags"]["name"])
+                point = item.get("center", item)  # A way has its middle point in "center".
+                by_name.setdefault(name, {
+                    "name": name, "category": category, "latitude": point["lat"], "longitude": point["lon"],
+                })
+        places[category] = list(by_name.values())[:MAX_PLACES]
+    return places
 
 
 def travel_time_real(start, end, mode):
@@ -133,7 +156,7 @@ def find_attractions(city: str, category: str) -> dict:
         everything = find_by_name(load_mock("maps.json")["cities"], city)["attractions"]
         attractions = [item for item in everything if item["category"] == category]
     else:
-        attractions = find_attractions_real(city, category)
+        attractions = places_near(city)[category]
     return {"city": city, "attractions": attractions}
 
 

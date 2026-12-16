@@ -74,6 +74,14 @@ def view(trip):
     return {"thread_id": trip["thread_id"], **shown}
 
 
+def reason_for_400(error):
+    """A short reason that is safe to log and to show: one line, no keys, links or addresses."""
+    if type(error) is not ValueError:
+        # A library's own kind of ValueError. Its text can contain raw data, so we only name it.
+        return f"Something in this trip had an unexpected form ({type(error).__name__})."
+    return clean_data(config.hide_secrets(" ".join(str(error).split())))[:400]
+
+
 def problem(status_code, message, thread_id):
     return HTTPException(status_code, detail={"message": message, "thread_id": thread_id})
 
@@ -88,10 +96,12 @@ async def run_step(thread_id, step, *arguments):
     except planner.TripNotFound as error:
         raise problem(404, str(error), thread_id) from error
     except ValueError as error:  # Our own messages, e.g. "I could not find a destination".
-        raise problem(400, str(error), thread_id) from error
+        reason = reason_for_400(error)
+        log.warning("400 for trip %s: %s", thread_id, reason)
+        raise problem(400, reason, thread_id) from error
     except (RuntimeError, ToolException, psycopg.Error) as error:
         # The details go to our log, not to the user: they can contain addresses of services.
-        log.error("Trip %s stopped: %s", thread_id, error)
+        log.error("Trip %s stopped: %s", thread_id, config.hide_secrets(str(error)))
         raise problem(
             503, "A service did not answer. Your progress is saved, so please try again in a minute.", thread_id
         ) from error

@@ -99,7 +99,8 @@ with st.sidebar:
             call_api("GET", f"/plan/{thread_id.strip()}")
 
 if st.session_state.get("error"):
-    st.error("Something went wrong.")
+    # st.error would show Markdown, and a reason can contain text that is not ours. So it is st.text.
+    st.error("This did not work. The reason:")
     st.text(st.session_state.error)
 stopped = st.session_state.get("stopped")
 trip = st.session_state.get("trip")

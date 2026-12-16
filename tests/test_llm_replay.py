@@ -57,6 +57,22 @@ def test_replay_refuses_another_request(monkeypatch):
         run(monkeypatch, "replay", query="Plan 4 days in Goa", fake=ForbiddenLLM)
 
 
+@pytest.mark.parametrize("change", [
+    lambda text: f"  {text}\n", lambda text: f"`{text}`", lambda text: text.replace(" ", "  ") + ".",
+])
+def test_replay_accepts_a_copied_request(monkeypatch, change):
+    # Found by using the page: one extra character gave 400.
+    run(monkeypatch, "record")
+    run(monkeypatch, "replay", query=change(QUERY), fake=ForbiddenLLM)
+
+
+def test_replay_after_a_restart_says_what_is_wrong(monkeypatch):
+    monkeypatch.setattr(config, "LLM_REPLAY", "replay")
+    llm_replay.trip.clear()
+    with pytest.raises(ValueError, match="no reply left"):
+        asyncio.run(llm.ask_llm("hotel_agent", None, "a question"))
+
+
 def test_replay_without_a_recording_says_what_to_do(monkeypatch):
     with pytest.raises(ValueError, match="no recording yet"):
         run(monkeypatch, "replay", fake=ForbiddenLLM)

@@ -34,13 +34,13 @@ def find_by_name(data, name):
 TRY_AGAIN = {500, 502, 503, 504}
 
 
-def fetch_json(method, url, retries=2, **options):
+def fetch_json(method, url, retries=2, timeout=30, **options):
     """Call a web API and return its JSON answer. Free services fail sometimes, so we try again."""
     host = httpx.URL(url).host
     for attempt in range(retries + 1):
         last_attempt = attempt == retries
         try:
-            response = httpx.request(method, url, timeout=30, **options)
+            response = httpx.request(method, url, timeout=timeout, **options)
             if response.status_code not in TRY_AGAIN or last_attempt:
                 break
         except httpx.RequestError as error:
