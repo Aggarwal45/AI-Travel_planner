@@ -115,3 +115,14 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `app/tracing.py` no longer cleans the field with the trip id. A new test uses an id that looks like a phone number.
 - **Result:** The new test passes. A second trace in Langfuse: not checked yet.
 - **Learned:** All tests passed, but reading a real trace showed the privacy filter was removing trip ids that looked like phone numbers. Looking at real output catches bugs that tests written from my own assumptions miss.
+
+## [Phase 10] A tool stayed broken after its server came back (2026-12-16)
+- **Observed:** I stopped the container of the currency server, planned a trip, and started the container again. The tool stayed broken, although its server was healthy. Our message said "please try again in a minute", but that could not work.
+- **Evidence:** With the server stopped, the trip failed after 151 seconds. After the server was back, continuing the same trip failed again after 0.7 seconds. All 412 tests had passed before.
+- **Options considered:**
+  1. Restart the API whenever a tool server was down. Rejected: somebody has to notice it, and it interrupts all other trips.
+  2. Keep one open connection and repair it after an error. Rejected: more code, and parallel agents share the connection.
+  3. Open a new connection for every call. Chosen because it is simple, and over HTTP no program has to start. It takes about 37 ms per call.
+- **Changed:** `app/mcp_client.py` opens a new connection for every call over HTTP. `app/agents/common.py` turns a missing server into a clear error. A new test stops a real tool server and starts it again.
+- **Result:** In 1 of 1 repeats in Docker, the error came after 9 seconds, and the same trip continued after the server was back. On our own computer without Docker, the tools still use one open connection: what happens there when a tool server stops is not measured.
+- **Learned:** A tool stayed broken after one call failed while its server was down, until the API restarted, and no test caught it because tests never stop a server. Running the real containers and stopping one on purpose showed the system did not recover.
