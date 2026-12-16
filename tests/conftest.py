@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 os.environ["MOCK_MODE"] = "true"
+os.environ["MOCK_ATTRACTIONS"] = "false"
 # Without this, fake replies from the tests could be saved in the real LLM cache.
 os.environ["LLM_CACHE"] = "false"
 os.environ["LLM_REPLAY"] = "off"

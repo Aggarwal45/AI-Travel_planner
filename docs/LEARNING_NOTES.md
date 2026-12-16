@@ -867,7 +867,7 @@ The container: `docker stop travel-postgres` and `docker start travel-postgres`.
 
 ## Phase 7: API and web page
 
-The parts below work with mock data. The real services were tested one by one, but no whole trip has used them with a real LLM yet.
+One whole trip ran with the real LLM and real services, **but its sightseeing places were mock data**, because no free map server answered that day. A trip with real sightseeing places is still to do.
 
 ### What we built
 
@@ -912,7 +912,8 @@ browser -> Streamlit page -> HTTP -> app/api.py -> app/planner.py -> the graph -
 - There is no login. Everybody who can reach the API can use your free requests, so it only listens on your own computer (`127.0.0.1`).
 - There are no progress messages. You only see that it is working.
 - The free map servers (Overpass) are often busy. Then the plan has no sightseeing, and it says so.
-- Tavily finds web pages about a hotel, not single reviews. Some are advertising, or about how reviews work.
+- Tavily finds web pages about a hotel, not single reviews. Some are advertising, or about how reviews work. Some are about another hotel with a similar name: for "Hôtel Belgrand" we also got pages about "Le Belgrand Hotel".
+- A hotel from the search for Paris can be outside the city. The first hotel of our real trip is in Suresnes, next to a tram stop. The plan does not say so.
 - Real flights work only for the 6 cities in `AIRPORTS` (`mcp_servers/flights_server.py`) or with a 3-letter airport code.
 - If Postgres restarts while the API runs, restart the API too.
 - `busy` only works inside one API program. Two API programs could run the same trip at the same time.
@@ -926,6 +927,20 @@ We called each service alone, without any LLM: 3 SerpApi searches, 1 Tavily sear
 - **Then we rehearsed a whole trip** with a fake LLM and the saved answers. It failed, because the map servers were down. Now a broken map only leaves out the sightseeing.
 - **The first answer is not the best answer.** For Paris, the map gave a marker stone, a tree and a fountain first. We now sort by how many languages a name is translated into, so the Eiffel Tower comes first.
 - **One question instead of five.** We ask the map for all categories at once and remember the answer while the program runs.
+
+### The real trip (one run, 2026-12-16)
+
+4 days in Paris for 2 adults, budget INR 400,000. The full output is in `eval/results/phase7_real_trip.txt`.
+
+- **Real:** the LLM, flights, hotels, reviews, weather, exchange rate and travel times. **Mock: the sightseeing places. An estimate: the daily costs.**
+- **The validator did its job.** It sent the first plan back, and the second one fits the budget: INR 269,753. That cost 3 extra requests.
+- **13 requests:** 6 on gpt-oss-120b and 7 on gpt-oss-20b, 20,968 tokens. List price 0.0073 US dollars, we paid nothing.
+- **The sanitizer reported instructions in the reviews of 3 of 5 hotels.** We saw no attack in the beginning of those web pages, but we did not read them completely. These may be false alarms. One trip is not a measurement, Phase 9 measures it.
+
+**`MOCK_ATTRACTIONS=true`** makes only the sightseeing places mock data, for days when the map is down. The page and the plan say so. Two lessons from building it:
+
+- The first version added a new field `mock` to the tool's answer. The sanitizer drops every field it does not know, so the mark disappeared without an error. A test found it. Now the mark is in `source`, a field the sanitizer keeps.
+- The first text said "Everything else is real". That was wrong, because the daily costs are an estimate. A label must not promise more than is true.
 
 ### All external servers we use
 

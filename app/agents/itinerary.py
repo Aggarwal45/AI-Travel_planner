@@ -9,6 +9,7 @@ from typing import Literal
 from langchain_core.tools import ToolException
 from pydantic import BaseModel, Field
 
+from app import config
 from app.agents.common import call_tool, feedback, trip_dates
 from app.llm import ask_llm
 from app.safety.sanitizer import flag
@@ -87,8 +88,8 @@ async def minutes_between(tools, flags, start, end):
 
 
 async def find_places(tools, flags, city, hotel):
-    """Return ({number: attraction}, map_failed). Each place has its travel time from the hotel."""
-    places, map_failed = [], False
+    """Return ({number: attraction}, map_failed, mock). Each place has its travel time from the hotel."""
+    places, map_failed, mock = [], False, False
     for category in CATEGORIES:
         try:
             found = await call_tool(tools, flags, "find_attractions", city=city, category=category)
@@ -98,10 +99,12 @@ async def find_places(tools, flags, city, hotel):
             map_failed = True
             break
         places += found["attractions"][:MAX_PER_CATEGORY]
+        # With MOCK_MODE everything is sample data, so a note about the places alone would be wrong.
+        mock = found.get("source") == "mock data" and not config.MOCK_MODE
     for place in places:
         if hotel:
             place["minutes_from_hotel"] = await minutes_between(tools, flags, hotel, place)
-    return {number: place for number, place in enumerate(places, start=1)}, map_failed
+    return {number: place for number, place in enumerate(places, start=1)}, map_failed, mock
 
 
 async def itinerary_agent(state, tools):
@@ -113,7 +116,7 @@ async def itinerary_agent(state, tools):
     dates = {number: first_day + timedelta(days=number - 1) for number in range(1, trip["days"] + 1)}
     free = {number: free_periods(day, flight) for number, day in dates.items()}
     flags = []
-    attractions, map_failed = await find_places(tools, flags, trip["destination"], hotel)
+    attractions, map_failed, mock = await find_places(tools, flags, trip["destination"], hotel)
 
     kept, llm_calls = {}, []
     if attractions and any(free.values()):  # Otherwise there is nothing to plan.
@@ -159,6 +162,7 @@ async def itinerary_agent(state, tools):
     return {
         "itinerary_plan": plan,
         "map_failed": map_failed,
+        "mock_attractions": mock,
         "found_places": [place["name"] for place in attractions.values()],
         "security_flags": flags,
         "llm_calls": llm_calls,

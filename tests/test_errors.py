@@ -120,6 +120,17 @@ def test_famous_places_come_first_and_one_question_is_enough(real_map):
     assert len(real_map) == 1
 
 
+def test_only_the_attractions_can_be_mock_data(real_map, monkeypatch):
+    assert maps_server.find_attractions("Paris", "sightseeing")["source"] == "OpenStreetMap"
+    monkeypatch.setattr(maps_server.config, "MOCK_ATTRACTIONS", True)
+    answer = maps_server.find_attractions("Paris", "sightseeing")
+    assert answer["source"] == "mock data" and answer["attractions"][0]["name"] == "Eiffel Tower"
+    assert len(real_map) == 1  # Only the first call asked the map.
+    # Everything else stays real: travel times still come from the real service.
+    monkeypatch.setattr(maps_server, "travel_time_real", lambda start, end, mode: (7.0, 12.0))
+    assert maps_server.travel_time("48.85,2.29", "48.87,2.33")["minutes"] == 12
+
+
 def test_the_next_map_server_is_tried_and_mail_ru_is_the_last(monkeypatch):
     calls = answer_with(monkeypatch, 504, httpx.ReadTimeout("slow"), 200)
     assert maps_server.ask_overpass("a question") == {"ok": True}

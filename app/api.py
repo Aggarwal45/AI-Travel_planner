@@ -69,6 +69,7 @@ def view(trip):
         "hotel": state.get("hotel_results", [])[:1] if has_plan else [],
         "budget": state.get("budget_analysis") if has_plan else None,
         "itinerary": state.get("itinerary_plan") if has_plan else None,
+        "mock_attractions": has_plan and state.get("mock_attractions", False),
         "problems": [problem["message"] for problem in state.get("plan_problems", [])],
         "security_flags": state.get("security_flags", []),
         "wanted_changes": state.get("wanted_changes", []),

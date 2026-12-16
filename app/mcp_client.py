@@ -28,7 +28,8 @@ def server_settings(name):
         "cwd": str(config.PROJECT_ROOT),
         # A new program does not get our settings automatically, so we pass these.
         "env": {
-            "MOCK_MODE": str(config.MOCK_MODE), "FIXED_TODAY": config.FIXED_TODAY,
+            "MOCK_MODE": str(config.MOCK_MODE), "MOCK_ATTRACTIONS": str(config.MOCK_ATTRACTIONS),
+            "FIXED_TODAY": config.FIXED_TODAY,
             "DATABASE_URL": config.DATABASE_URL, "TOOL_CACHE": str(config.TOOL_CACHE),
         },
     }

@@ -59,6 +59,10 @@ DEFAULT_ORIGIN = os.getenv("DEFAULT_ORIGIN", "Delhi")
 # Values in .env are always text, so we turn "true" into a real True.
 MOCK_MODE = os.getenv("MOCK_MODE", "true").strip().lower() == "true"
 
+# true = only the sightseeing places are sample data, everything else stays real.
+# For days when every free map server is down. The plan and the page say so.
+MOCK_ATTRACTIONS = os.getenv("MOCK_ATTRACTIONS", "false").strip().lower() == "true"
+
 # true = keep the answers of real web services for a while (mcp_servers/tool_cache.py).
 TOOL_CACHE = os.getenv("TOOL_CACHE", "true").strip().lower() == "true"
 

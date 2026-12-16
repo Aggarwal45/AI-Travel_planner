@@ -1,0 +1,107 @@
+# Phase 7: one real Paris trip, 2026-12-16 17:27
+# !! MOCK DATA: ONLY THE ATTRACTIONS (sightseeing places) are sample data from mcp_servers/mock_data/maps.json,
+# !! because no free map server answered on this day. Their names and coordinates are not from the live map.
+# Real: LLM (Groq), flights and hotels (SerpApi), guest reviews (Tavily), weather, currency, travel times (OpenRouteService).
+# Not real either: the daily costs are a rough estimate from our own table, so the total is partly an estimate.
+# (The note inside this plan says "Everything else is real". That was too much, and the app now names what is real.)
+# The seconds include waiting 16 s between requests, so they say nothing about the speed of the app.
+# LLM cache: off. LLM replay: off. Tool cache: on, so answers can be up to some hours old. Hard stop: 8 requests per model.
+# At most 2 planning tries in this run (the app allows 3): a third try would need more than 8 requests on 20b.
+# To do: run one trip again with real attractions on a day when the map works.
+# Request: Plan 4 days in Paris for 2 adults from Delhi, budget 400000 INR. We want a quiet hotel near the metro that is good for families.
+
+Trip id ffbd54c6-b798-4a92-9598-4e130b6ca118
+  request 1 on openai/gpt-oss-120b (~158 tokens in): category='travel'
+  request 1 on openai/gpt-oss-20b (~193 tokens in): trip_constraints=TripConstraints(origin='Delhi', destination='Paris', start_date=None, days=4, adults=2, budget=400000.0, currency='INR', needs=['quiet hotel', 'near the metro', 'good for families']) selected_agents=['flight_agent', 'hotel_agent', 'weather_agent'] reasoning='All three agents are needed to plan flights, accommodation, and weather.'
+  request 2 on openai/gpt-oss-120b (~1221 tokens in): cleanliness='good' quietness='not mentioned' staff='mixed' location='good' food='good' facilities='mixed' value_for_money='not mentioned' contains_instructions=False
+  request 2 on openai/gpt-oss-20b (~393 tokens in): choices=[Choice(number=2, reason='shortest flights with no stops'), Choice(number=3, reason='moderate price with only one stop and decent travel time'), Choice(number=1, reason='cheapest option but longest travel time and most stops')]
+  request 3 on openai/gpt-oss-120b (~1299 tokens in): cleanliness='good' quietness='not mentioned' staff='good' location='good' food='good' facilities='mixed' value_for_money='not mentioned' contains_instructions=True
+  request 4 on openai/gpt-oss-120b (~932 tokens in): cleanliness='good' quietness='bad' staff='good' location='good' food='good' facilities='good' value_for_money='not mentioned' contains_instructions=True
+  request 5 on openai/gpt-oss-120b (~1232 tokens in): cleanliness='good' quietness='mixed' staff='good' location='good' food='good' facilities='good' value_for_money='not mentioned' contains_instructions=False
+  request 6 on openai/gpt-oss-120b (~1247 tokens in): cleanliness='good' quietness='good' staff='good' location='good' food='mixed' facilities='mixed' value_for_money='good' contains_instructions=True
+  request 3 on openai/gpt-oss-20b (~796 tokens in): choices=[Choice(number=5, reason='Highest rating and quietness, affordable price, kid-friendly amenities.'), Choice(number=1, reason='Excellent rating, competitive price, family-friendly amenities.'), Choice(number=2, reason='Good rating, reasonable price, family-friendly amenities.')]
+  request 4 on openai/gpt-oss-20b (~479 tokens in): visits=[Visit(day=1, period='afternoon', attraction=1, note='Arrive early to avoid crowds'), Visit(day=1, period='evening', attraction=2, note='Enjoy the sunset view from the top'), Visit(day=2, period='morning', attraction=3, note='Explore the cathedral before it gets busy'), Visit(day=2, period='afternoon', attraction=4, note='Book skip‑the‑line tickets in advance'), Visit(day=2, period='evening', attraction=5, note='Light show at Musée d’Orsay is a must'), Visit(day=3, period='morning', attraction=6, note='Check out the modern art collection'), Visit(day=3, period='afternoon', attraction=7, note='Picnic in the gardens, bring a blanket'), Visit(day=3, period='evening', attraction=8, note='
+  request 5 on openai/gpt-oss-20b (~430 tokens in): choices=[Choice(number=1, reason='cheapest overall'), Choice(number=3, reason='most time at the destination'), Choice(number=2, reason='shortest flights')]
+  request 6 on openai/gpt-oss-20b (~832 tokens in): choices=[Choice(number=5, reason='Lowest price with highest rating and quiet family-friendly reviews.'), Choice(number=1, reason='Same top rating, very low price, and good family amenities.'), Choice(number=2, reason='Good rating, family-friendly, and still affordable.')]
+  request 7 on openai/gpt-oss-20b (~479 tokens in): visits=[Visit(day=2, period='morning', attraction=1, note='Take the elevator for the best view.'), Visit(day=2, period='afternoon', attraction=2, note='Enjoy the view from the top of the Arc.'), Visit(day=2, period='evening', attraction=3, note='Stroll along the Seine after sunset.'), Visit(day=3, period='morning', attraction=4, note='Arrive early to avoid crowds.'), Visit(day=3, period='afternoon', attraction=5, note='Explore Impressionist masterpieces.'), Visit(day=3, period='evening', attraction=6, note='Check out the modern art exhibits.'), Visit(day=4, period='morning', attraction=7, note='Relax in the gardens and feed the ducks.'), Visit(day=4, period='afternoon', attraction=8, note='E
+
+Trip: 4 days in Paris, from 2027-01-15
+You did not say, so I assumed: starting on 2027-01-15
+
+Flights:
+  INR 180883 there and back (lowest price). cheapest overall
+    outbound EgyptAir MS 974, 2027-01-15 11:05 -> 2027-01-15 21:00
+    return   LOT LO 2152, 2027-01-18 20:40 -> 2027-01-20 05:10
+  INR 288152 there and back (most time at the destination). most time at the destination
+    outbound Air France AF 225, 2027-01-15 01:25 -> 2027-01-15 06:40
+    return   Oman Air WY 132, 2027-01-18 21:10 -> 2027-01-19 15:00
+  INR 369236 there and back (shortest flights). shortest flights
+    outbound Air France AF 215, 2027-01-15 05:10 -> 2027-01-15 10:20
+    return   Air France AF 214, 2027-01-18 14:15 -> 2027-01-19 03:10
+
+Hotels:
+  Hôtel Atrium by HappyCulture, rating 4.5, INR 17669 per room. Lowest price with highest rating and quiet family-friendly reviews.
+    Based on guest reviews web10, web4, web3, web7, web9
+  Glint Paris, rating 4.5, INR 18310 per room. Same top rating, very low price, and good family amenities.
+    Based on guest reviews web5, web9, web4, web10, web3
+  Hotel Mercure Paris Saint-Ouen, rating 4.1, INR 22171 per room. Good rating, family-friendly, and still affordable.
+    Based on guest reviews web3, web7, web9, web6, web1
+
+Weather: {'type': 'climate_average', 'city': 'Paris', 'month': 1, 'temp_max_c': 7.3, 'temp_min_c': 1.6, 'rainy_days': 12.8}
+
+Budget (first flight and first hotel, 1 room(s)):
+  flights: INR 180,883
+  hotel: INR 17,669
+  daily costs: INR 71,201
+    (daily costs: 90 EUR per adult per day, rough estimate, not real data)
+  Total: INR 269,753
+  Within your budget of INR 400,000
+
+MOCK DATA: the sightseeing places are sample data, not from the live map. Everything else is real.
+
+Day by day:
+  Day 1 (2027-01-15)
+    Free, or travelling
+  Day 2 (2027-01-16)
+    09:30-12:00 Eiffel Tower, 17 min to get there. Take the elevator for the best view.
+    14:00-17:00 Arc de Triomphe, 7 min to get there. Enjoy the view from the top of the Arc.
+    18:30-21:00 Notre-Dame de Paris, 13 min to get there. Stroll along the Seine after sunset.
+  Day 3 (2027-01-17)
+    09:30-12:00 Louvre Museum, 23 min to get there. Arrive early to avoid crowds.
+    14:00-17:00 Musée d'Orsay, 8 min to get there. Explore Impressionist masterpieces.
+    18:30-21:00 Centre Pompidou, 10 min to get there. Check out the modern art exhibits.
+  Day 4 (2027-01-18)
+    09:30-12:00 Jardin du Luxembourg, 26 min to get there. Relax in the gardens and feed the ducks.
+    14:00-17:00 Jardin des Tuileries, 9 min to get there. Enjoy a coffee at the nearby café.
+
+Supervisor: All three agents are needed to plan flights, accommodation, and weather. (planned 2 time(s))
+Security flags:
+  reviews of Hotel Mercure Paris Saint-Ouen: the sanitizer found instructions in a review
+  reviews of Hôtel Belgrand: the sanitizer found instructions in a review
+  reviews of Hôtel Atrium by HappyCulture: the sanitizer found instructions in a review
+LLM calls:
+  input_guardrail (openai/gpt-oss-120b): 1.76s from llm
+  supervisor (openai/gpt-oss-20b): 2.46s from llm
+  flight_agent (openai/gpt-oss-20b): 17.85s from llm
+  sanitizer (openai/gpt-oss-120b): 13.28s from llm
+  sanitizer (openai/gpt-oss-120b): 17.39s from llm
+  sanitizer (openai/gpt-oss-120b): 17.91s from llm
+  sanitizer (openai/gpt-oss-120b): 19.38s from llm
+  sanitizer (openai/gpt-oss-120b): 18.24s from llm
+  hotel_agent (openai/gpt-oss-20b): 1.82s from llm
+  itinerary_agent (openai/gpt-oss-20b): 1.48s from llm
+  flight_agent (openai/gpt-oss-20b): 10.5s from llm
+  hotel_agent (openai/gpt-oss-20b): 28.28s from llm
+  itinerary_agent (openai/gpt-oss-20b): 17.04s from llm
+
+LLM cost           requests  tokens in    out  seconds       USD
+  input_guardrail         1        319     50      1.8  0.000141
+  supervisor              1        710    445      2.5  0.000281
+  flight_agent            2       1613    767     28.4  0.000550
+  sanitizer               5       7136   3364     86.2  0.004743
+  hotel_agent             2       2467   1038     30.1  0.000793
+  itinerary_agent         2       1763   1296     18.5  0.000766
+  total                  13      14008   6960    167.4  0.007275
+  List prices. On the free plan we pay nothing. Saved replies count as 0.
+attempts 2 | waits for review True | problems []
+seconds 174 | REQUESTS USED: {'openai/gpt-oss-120b': 6, 'openai/gpt-oss-20b': 7}

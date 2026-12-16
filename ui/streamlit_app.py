@@ -35,6 +35,8 @@ def call_api(method, path, body=None):
 def show_plan(trip):
     """Names and tips come from the web or the LLM, so we never show them with st.markdown or
     st.write: those would turn hidden Markdown into links or pictures. st.text shows plain text."""
+    if trip["mock_attractions"]:
+        st.warning("MOCK DATA: the sightseeing places are sample data, not from the live map. Flights, hotels, reviews, weather and travel times are real.")
     budget = trip["budget"]
     if budget:
         total, limit, people = st.columns(3)

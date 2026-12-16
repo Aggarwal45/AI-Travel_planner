@@ -3,6 +3,7 @@
 
 from app.tracking import cost_lines
 
+MOCK_NOTE = "MOCK DATA: the sightseeing places are sample data, not from the live map. Flights, hotels, reviews, weather and travel times are real."
 PRICE_NOTE = "    Reason left out: it did not fit the real prices"
 
 
@@ -86,6 +87,8 @@ def render_plan(state):
     if "budget_analysis" in state:
         lines += budget_lines(state["budget_analysis"])
     if "itinerary_plan" in state:
+        if state.get("mock_attractions"):
+            lines += ["", MOCK_NOTE]
         lines += itinerary_lines(state["itinerary_plan"])
 
     # We show a plan that failed a check, but never without saying so.

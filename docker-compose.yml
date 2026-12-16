@@ -20,6 +20,7 @@ x-mcp: &mcp
 
 x-mcp-settings: &mcp-settings
   MOCK_MODE: ${MOCK_MODE:-true}
+  MOCK_ATTRACTIONS: ${MOCK_ATTRACTIONS:-false}
   TOOL_CACHE: ${TOOL_CACHE:-true}
   FIXED_TODAY: ${FIXED_TODAY:-}
   NOMINATIM_USER_AGENT: ${NOMINATIM_USER_AGENT:-}

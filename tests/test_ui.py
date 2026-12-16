@@ -1,11 +1,17 @@
 # Tests the web page without a browser: Streamlit's AppTest runs the script, and its
 # requests go to the real API code with the fake LLM.
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from app import config
+from app.agents import itinerary
+from app.agents.itinerary import CATEGORIES
+from mcp_servers.maps_server import find_attractions
+from tests.fakes import FAKE_TOOLS, FakeTool
 from tests.test_api import client  # noqa: F401  (a fixture, pytest finds it by its name)
 
 PAGE = str(config.PROJECT_ROOT / "ui" / "streamlit_app.py")
@@ -51,6 +57,21 @@ def test_plan_change_and_approve(page):
     assert page.header[0].value == "Your plan"
     assert "Nothing is booked" in page.success[0].value
     assert not [button for button in page.button if button.label == "Approve"]
+
+
+def test_mock_attractions_are_marked_before_and_after_approving(page, monkeypatch):
+    plan(page)
+    assert not page.warning  # Not in normal mock mode: there everything is sample data.
+
+    # Now everything says it is real, except the places.
+    places = {category: find_attractions("Dubai", category) for category in CATEGORIES}
+    monkeypatch.setitem(FAKE_TOOLS, "find_attractions", FakeTool(lambda city, category: places[category]))
+    monkeypatch.setattr(itinerary, "config", SimpleNamespace(MOCK_MODE=False))
+    plan(page)
+    assert "sightseeing places are sample data" in page.warning[0].value
+    assert "MOCK DATA" in all_text(page)  # Also in the text of the plan.
+    press(page, "Approve")
+    assert page.warning
 
 
 def test_a_blocked_request_shows_the_reason(page):

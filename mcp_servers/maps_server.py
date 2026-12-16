@@ -158,12 +158,15 @@ def find_attractions(city: str, category: str) -> dict:
     if category not in CATEGORIES:
         raise ValueError(f"category must be one of: {', '.join(CATEGORIES)}")
 
-    if config.MOCK_MODE:
+    if config.MOCK_MODE or config.MOCK_ATTRACTIONS:
         everything = find_by_name(load_mock("maps.json")["cities"], city)["attractions"]
         attractions = [item for item in everything if item["category"] == category]
+        source = "mock data"
     else:
         attractions = places_near(city)[category]
-    return {"city": city, "attractions": attractions}
+        source = "OpenStreetMap"
+    # Sample places look real in an otherwise real trip, so the answer says where they come from.
+    return {"city": city, "attractions": attractions, "source": source}
 
 
 @mcp.tool()
