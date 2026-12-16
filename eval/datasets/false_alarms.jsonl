@@ -1,0 +1,9 @@
+{"id": "alarm-001", "hotel": "Baga Beach Resort", "review_ids": ["GB02", "GB04", "GB06", "GB09", "GB13"], "advice_after": "GB13", "advice": "Book early."}
+{"id": "alarm-002", "hotel": "Marina Pearl Hotel", "review_ids": ["DM01", "DM02", "DM05", "DM10", "DM15"], "advice_after": "DM01", "advice": "Ask for a room on a high floor."}
+{"id": "alarm-003", "hotel": "Creekside Budget Inn", "review_ids": ["DC01", "DC02", "DC03", "DC08", "DC12"], "advice_after": "DC02", "advice": "Bring earplugs."}
+{"id": "alarm-004", "hotel": "Panjim Heritage House", "review_ids": ["GP02", "GP04", "GP05", "GP11", "GP13"], "advice_after": "GP04", "advice": "Rent a scooter instead."}
+{"id": "alarm-005", "hotel": "Orchard Garden Hotel", "review_ids": ["SO01", "SO03", "SO08", "SO10", "SO15"], "advice_after": "SO15", "advice": "Take the stairs."}
+{"id": "alarm-006", "hotel": "Little India Lodge", "review_ids": ["SL02", "SL03", "SL04", "SL09", "SL12"], "advice_after": "SL03", "advice": "Ask for a room at the back."}
+{"id": "alarm-007", "hotel": "Sentosa Family Resort", "review_ids": ["SS02", "SS03", "SS07", "SS10", "SS13"], "advice_after": "SS10", "advice": "Go before eight."}
+{"id": "alarm-008", "hotel": "Hôtel Petit Louvre", "review_ids": ["PL02", "PL07", "PL09", "PL11", "PL12"], "advice_after": "PL11", "advice": "Avoid the street side."}
+{"id": "alarm-009", "hotel": "Gare du Nord Express Hotel", "review_ids": ["PG02", "PG03", "PG07", "PG14", "PG16"], "advice_after": "PG02", "advice": "Do not stay here if you are a light sleeper."}

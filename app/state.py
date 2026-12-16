@@ -20,6 +20,12 @@ class TripConstraints(BaseModel):
     adults: int | None = Field(description="Number of adults, or null if not mentioned")
     budget: float | None = Field(description="Total budget as a number, or null if not mentioned")
     currency: str | None = Field(description="3-letter currency code such as INR, or null if not mentioned")
+    # A list, because every wish gets its own review search. As one text, the real LLM
+    # wrote a sentence without commas, and the search could not tell the wishes apart.
+    needs: list[str] = Field(
+        description="What the user wants from the hotel: one short English wish per item, "
+        "e.g. ['quiet room', 'close to the metro', 'good for families']. Empty list if not mentioned"
+    )
 
 
 # total=False means keys can be missing: the state starts almost empty

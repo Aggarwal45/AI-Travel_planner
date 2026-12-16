@@ -46,7 +46,7 @@ def get_forecast_real(city, date):
 
 def get_climate_real(city, month):
     place = geocode_real(city)
-    last_full_year = Date.today().year - 1
+    last_full_year = config.today().year - 1
     data = fetch_json("GET", "https://archive-api.open-meteo.com/v1/archive", params={
         "latitude": place["latitude"],
         "longitude": place["longitude"],
@@ -72,9 +72,9 @@ def get_climate_real(city, month):
 def get_forecast(city: str, date: str) -> dict:
     """Weather forecast for a city on one date (YYYY-MM-DD).
     Works from today up to 15 days ahead. For later dates use get_climate_average."""
-    days_ahead = (Date.fromisoformat(date) - Date.today()).days
+    days_ahead = (Date.fromisoformat(date) - config.today()).days
     if days_ahead < 0 or days_ahead > MAX_DAYS_AHEAD:
-        last_day = Date.today() + timedelta(days=MAX_DAYS_AHEAD)
+        last_day = config.today() + timedelta(days=MAX_DAYS_AHEAD)
         raise ValueError(f"Forecasts exist from today to {last_day}. Use get_climate_average instead.")
 
     if config.MOCK_MODE:

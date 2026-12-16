@@ -20,7 +20,11 @@ def hotel_lines(hotels):
     if not hotels:
         lines.append("  No hotels found.")
     for hotel in hotels:
-        lines.append(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} per room. {hotel['reason']}")
+        lines.append(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} per room. {hotel['reason']}".rstrip())
+        if hotel.get("unsupported_topics"):
+            lines.append(f"    Reason left out: we have no data about {', '.join(hotel['unsupported_topics'])}")
+        if hotel.get("review_ids"):
+            lines.append(f"    Based on guest reviews {', '.join(hotel['review_ids'])}")
     return lines
 
 
@@ -94,5 +98,7 @@ def render_run_info(state):
     lines.append("LLM calls:" if state.get("llm_calls") else "LLM calls: none")
     for call in state.get("llm_calls", []):
         # source is llm, cache or recording. Only llm uses one of our daily requests.
-        lines.append(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}")
+        # A retry is one more request, so we always show it.
+        retries = f", {call['retries']} retry after json_validate_failed" if call["retries"] else ""
+        lines.append(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}{retries}")
     return "\n".join(lines)

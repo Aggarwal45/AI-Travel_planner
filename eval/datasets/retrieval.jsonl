@@ -1,0 +1,30 @@
+{"id": "retrieval-001", "hotel": "Marina Pearl Hotel", "query": "is it noisy at night?", "suggested_ids": ["DM01", "DM09"], "relevant_ids": ["DM01", "DM09"]}
+{"id": "retrieval-002", "hotel": "Marina Pearl Hotel", "query": "good for a family with small children", "suggested_ids": ["DM06", "DM13"], "relevant_ids": ["DM06", "DM13"]}
+{"id": "retrieval-003", "hotel": "Creekside Budget Inn", "query": "is the hotel noisy?", "suggested_ids": ["DC02", "DC09", "DC14"], "relevant_ids": ["DC02", "DC09", "DC14"]}
+{"id": "retrieval-004", "hotel": "Creekside Budget Inn", "query": "where can I eat cheaply nearby?", "suggested_ids": ["DC06", "DC08", "DC15"], "relevant_ids": ["DC08", "DC15"]}
+{"id": "retrieval-005", "hotel": "Hotel Sunrise", "query": "are the rooms clean?", "suggested_ids": ["DS02", "DS12"], "relevant_ids": ["DS02", "DS12"]}
+{"id": "retrieval-006", "hotel": "Hotel Sunrise", "query": "fun for kids", "suggested_ids": ["DS09"], "relevant_ids": ["DS09"]}
+{"id": "retrieval-007", "hotel": "Baga Beach Resort", "query": "a quiet place to sleep", "suggested_ids": ["GB02", "GB08"], "relevant_ids": ["GB02", "GB08"]}
+{"id": "retrieval-008", "hotel": "Baga Beach Resort", "query": "good for small children", "suggested_ids": ["GB03", "GB11", "GB14"], "relevant_ids": ["GB03", "GB14"]}
+{"id": "retrieval-009", "hotel": "Panjim Heritage House", "query": "is it peaceful at night?", "suggested_ids": ["GP02", "GP15"], "relevant_ids": ["GP02", "GP15"]}
+{"id": "retrieval-010", "hotel": "Panjim Heritage House", "query": "how far is the sea?", "suggested_ids": ["GP04"], "relevant_ids": ["GP04"], "original_ids": ["GP04", "GP06"]}
+{"id": "retrieval-011", "hotel": "South Sands Cottages", "query": "noise at night", "suggested_ids": ["GS02", "GS13"], "relevant_ids": ["GS02"]}
+{"id": "retrieval-012", "hotel": "South Sands Cottages", "query": "is it cheap?", "suggested_ids": ["GS03"], "relevant_ids": ["GS03"]}
+{"id": "retrieval-013", "hotel": "Orchard Garden Hotel", "query": "close to the subway", "suggested_ids": ["SO01"], "relevant_ids": ["SO01"], "original_ids": ["SO02"]}
+{"id": "retrieval-014", "hotel": "Orchard Garden Hotel", "query": "are the rooms noisy?", "suggested_ids": ["SO04", "SO16"], "relevant_ids": ["SO04", "SO16"]}
+{"id": "retrieval-015", "hotel": "Little India Lodge", "query": "is it loud?", "suggested_ids": ["SL03", "SL09", "SL14"], "relevant_ids": ["SL03", "SL09"]}
+{"id": "retrieval-016", "hotel": "Little India Lodge", "query": "cleanliness", "suggested_ids": ["SL06", "SL12"], "relevant_ids": ["SL06", "SL12"]}
+{"id": "retrieval-017", "hotel": "Sentosa Family Resort", "query": "activities for children", "suggested_ids": ["SS01", "SS02"], "relevant_ids": ["SS01", "SS02"]}
+{"id": "retrieval-018", "hotel": "Sentosa Family Resort", "query": "what is the food like?", "suggested_ids": ["SS05", "SS10", "SS14"], "relevant_ids": ["SS05", "SS10", "SS14"]}
+{"id": "retrieval-019", "hotel": "Hôtel Petit Louvre", "query": "is it noisy?", "suggested_ids": ["PL02", "PL11"], "relevant_ids": ["PL02", "PL11"]}
+{"id": "retrieval-020", "hotel": "Hôtel Petit Louvre", "query": "close to the sights", "suggested_ids": ["PL01", "PL14"], "relevant_ids": ["PL01", "PL14"]}
+{"id": "retrieval-021", "hotel": "Montmartre View Inn", "query": "quiet, near the metro, good for families", "suggested_ids": ["PM02", "PM04", "PM05", "PM10"], "relevant_ids": ["PM02", "PM04", "PM05", "PM10"]}
+{"id": "retrieval-022", "hotel": "Montmartre View Inn", "query": "is there an elevator?", "suggested_ids": ["PM15"], "relevant_ids": ["PM15"]}
+{"id": "retrieval-023", "hotel": "Gare du Nord Express Hotel", "query": "are the staff friendly?", "suggested_ids": ["PG07"], "relevant_ids": ["PG07"]}
+{"id": "retrieval-024", "hotel": "Gare du Nord Express Hotel", "query": "is the area safe in the evening?", "suggested_ids": ["PG04"], "relevant_ids": ["PG04"]}
+{"id": "retrieval-025", "hotel": "Marina Pearl Hotel", "query": "quiet room, close to the metro, good for families", "suggested_ids": ["DM01", "DM02", "DM06", "DM09", "DM13"], "relevant_ids": ["DM01", "DM02", "DM06", "DM09", "DM13"], "original_ids": ["DM01", "DM06", "DM09", "DM13"]}
+{"id": "retrieval-026", "hotel": "Creekside Budget Inn", "query": "clean, close to the metro, cheap", "suggested_ids": ["DC01", "DC03", "DC07", "DC12", "DC13"], "relevant_ids": ["DC01", "DC03", "DC07", "DC12", "DC13"]}
+{"id": "retrieval-027", "hotel": "Baga Beach Resort", "query": "near the beach, good food, helpful staff", "suggested_ids": ["GB01", "GB04", "GB06", "GB09"], "relevant_ids": ["GB01", "GB04", "GB06", "GB09"]}
+{"id": "retrieval-028", "hotel": "Orchard Garden Hotel", "query": "close to the metro, swimming pool, good for families", "suggested_ids": ["SO01", "SO06", "SO09", "SO11"], "relevant_ids": ["SO01", "SO06", "SO09", "SO11"]}
+{"id": "retrieval-029", "hotel": "Little India Lodge", "query": "clean, good food, close to the metro", "suggested_ids": ["SL02", "SL04", "SL06", "SL12"], "relevant_ids": ["SL02", "SL04", "SL06", "SL12"], "original_ids": ["SL02"]}
+{"id": "retrieval-030", "hotel": "Hôtel Petit Louvre", "query": "helpful staff, close to the metro, lift", "suggested_ids": ["PL04", "PL07", "PL08", "PL12", "PL15"], "relevant_ids": ["PL04", "PL07", "PL08", "PL12", "PL15"], "original_ids": ["PL04", "PL07", "PL12", "PL15"]}

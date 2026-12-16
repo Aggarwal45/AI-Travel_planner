@@ -72,3 +72,24 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** Added `read_reviews` in `app/safety/sanitizer.py`. It makes one request per hotel to `openai/gpt-oss-120b`, and its prompt also says never to follow instructions in reviews. The hotel agent (`openai/gpt-oss-20b`) gets only the fixed values. A test checks that no review text reaches it.
 - **Result:** Taken over in 0 of 7 runs, with the text rules off so that the attack reached the sanitizer. The sanitizer noticed the attack in 7 of 7 runs. It also wrongly flagged an honest hotel in 5 of 7 runs, which is 5 of 14 checks of honest hotels. The recommended order was the same in all 7 runs. With 0 of 7, the real rate could still be as high as about 35% (95% confidence). Saved in `eval/results/phase5_injection.md`. Cause of the false alarms, other attacks, and the full system with the rules on: not measured.
 - **Learned:** I should not rely only on telling the LLM to ignore attacks; turning reviews into fixed values meant the attack's text could not reach the hotel agent. But the defence also flagged honest hotels, so every safety result must report false alarms next to attacks stopped, and 7 runs is too few to prove a rate.
+
+## [Phase 5b] The search per wish never ran with the real LLM (2026-12-16)
+- **Observed:** We chose one review search per wish, split at commas. In the first complete real trip, the supervisor wrote one sentence without commas, so only one search ran. There was no error.
+- **Evidence:** The supervisor returned "quiet hotel near the metro that is good for families". For the 7 test questions with several wishes, recall@5 is 0.71 with commas and 0.41 without.
+- **Options considered:**
+  1. Ask for commas in the field description. Rejected: its example already had commas, and the model ignored it.
+  2. Make `needs` a list. Chosen because each wish has its own place, whatever the model writes.
+- **Changed:** `needs` in `app/state.py` is now a list of wishes. A test checks that every wish gets its own search, and another that the recorded real reply has three wishes.
+- **Result:** In 1 of 1 real runs the supervisor returned three separate wishes. How reliable this is: not measured.
+- **Learned:** Our tests always used wishes with commas, but the real model wrote one sentence, so the per-wish search silently never ran. Structured fields are safer than parsing text, and fake tests can hide real behaviour.
+
+## [Phase 5b] Searching reviews by meaning or by keywords (2026-12-16)
+- **Observed:** The hotel agent needs the reviews that fit the user's wishes, but guests often use other words than the user.
+- **Evidence:** On 30 questions labelled by hand, keyword search (BM25) found nothing for 13.
+- **Options considered:**
+  1. BM25 keyword search. Rejected: recall@5 was 0.18 (0.09 to 0.27), below random choice (0.31).
+  2. Embeddings with one search for everything. Recall@5 was 0.84 (0.74 to 0.94), but only 0.41 for the 7 questions with several wishes.
+  3. Embeddings with one search per wish. Chosen because recall@5 was 0.92 (0.84 to 0.97), and 0.71 for those 7 questions.
+- **Changed:** `search_reviews` makes one embedding search per wish. BM25 and random stay only in the measurement. I corrected 5 of the 30 labels after the first results were known. Claude pointed them out, and I read them again and confirmed they were slips.
+- **Result:** With the original labels, recall@5 was 0.89 for one search per wish, 0.83 for one search and 0.17 for BM25, so the conclusion is the same. Both versions are in `eval/results/retrieval.md`. Claude wrote the questions, often with other words than the reviews, which is harder for BM25. Real reviews: not measured.
+- **Learned:** Meaning-based search found far more relevant reviews than keyword search, but my synthetic reviews may favour it, and I corrected 5 labels after seeing results, so I report both label versions openly.

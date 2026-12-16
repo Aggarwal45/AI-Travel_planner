@@ -13,6 +13,10 @@ __pycache__/
 # Saved LLM replies, only for development
 .llm_cache/
 
+# The downloaded embedding model and the saved review vectors. Both are made again when missing.
+.models/
+.index/
+
 # Personal working files: the project plan and Claude Code settings
 PROJECT_GUIDE.md
 .claude/

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import httpx
 import pytest
 
+from app import config
 from mcp_servers.common import fetch_json, load_mock
 from mcp_servers.currency_server import convert, get_rate
 from mcp_servers.flights_server import search_flights
@@ -78,6 +79,13 @@ def test_forecast_refuses_a_far_date():
     far = str(date.today() + timedelta(days=16))
     with pytest.raises(ValueError, match="get_climate_average"):
         get_forecast("Dubai", far)
+
+
+def test_the_evaluation_can_fix_todays_date(monkeypatch):
+    monkeypatch.setattr(config, "FIXED_TODAY", "2026-12-16")
+    assert get_forecast("Dubai", "2026-12-31")["type"] == "forecast"
+    with pytest.raises(ValueError, match="to 2026-12-31"):
+        get_forecast("Dubai", "2027-01-01")
 
 
 def test_climate_average_for_every_city_and_month():

@@ -22,5 +22,11 @@ langchain-mcp-adapters==0.3.2
 # Calls web APIs
 httpx==0.29.0
 
+# Review search: embeddings on your own computer (no key), vector maths, and the
+# keyword search we compare with
+fastembed==0.10.0
+numpy==2.5.5
+rank-bm25==0.2.2
+
 # Tests
 pytest==9.2.0

@@ -16,6 +16,18 @@ TIME_WORDS = {
     "evening": r"\b(sunset|dinner|evening|night|nightlife)\b",
 }
 
+# What a hotel reason can say about the topics of the review summary. There is no "family"
+# topic in the summary, so a reason can never take that from the reviews.
+# facilities and value are missing here: amenities and price are known without reviews.
+REVIEW_TOPIC_WORDS = {
+    "cleanliness": r"\b(clean\w*|spotless)\b",
+    "quietness": r"\b(quiet\w*|peaceful|silent|noisy|noise)\b",
+    "staff": r"\b(staff|service)\b",
+    "location": r"\b(location|metro|subway|station)\b",
+    "food": r"\b(food|breakfast|restaurants?)\b",
+    "family": r"\b(famil\w*|kids?|child\w*)\b",
+}
+
 
 def problem(check, message, agents):
     return {"check": check, "message": message, "agents": agents}
@@ -25,6 +37,19 @@ def tip_fits(note, period):
     """False if a tip talks about another part of the day, like "visit early" in the evening."""
     mentioned = [name for name, words in TIME_WORDS.items() if re.search(words, note, re.IGNORECASE)]
     return not mentioned or period in mentioned
+
+
+def unsupported_topics(hotel):
+    """Return the topics in the reason that no review and no other hotel data mentions."""
+    summary = hotel.get("review_summary") or {}
+    # "breakfast" or "kids club" can also be an amenity, and then no review is needed.
+    other_data = f"{hotel['name']} {hotel.get('area')} {hotel.get('amenities')}"
+    return [
+        topic for topic, words in REVIEW_TOPIC_WORDS.items()
+        if re.search(words, hotel["reason"], re.IGNORECASE)
+        and not re.search(words, other_data, re.IGNORECASE)
+        and summary.get(topic, "not mentioned") == "not mentioned"
+    ]
 
 
 def check_budget(state):
@@ -144,9 +169,16 @@ def check_tips(state):
     ]
 
 
+def check_reasons(state):
+    return [
+        problem("reasons", f"The reason for {hotel['name']} talks about {topic}, but we have no data on it.", ["hotel_agent"])
+        for hotel in state["hotel_results"] for topic in unsupported_topics(hotel)
+    ]
+
+
 CHECKS = [
     check_budget, check_complete, check_days, check_arrival,
-    check_repeats, check_travel, check_grounding, check_tips,
+    check_repeats, check_travel, check_grounding, check_tips, check_reasons,
 ]
 
 

@@ -24,8 +24,8 @@ def server_settings(name):
         "command": sys.executable,  # The Python that is running now (our .venv).
         "args": ["-m", f"mcp_servers.{name}_server"],
         "cwd": str(config.PROJECT_ROOT),
-        # A new program does not get our settings automatically, so we pass this one.
-        "env": {"MOCK_MODE": str(config.MOCK_MODE)},
+        # A new program does not get our settings automatically, so we pass these.
+        "env": {"MOCK_MODE": str(config.MOCK_MODE), "FIXED_TODAY": config.FIXED_TODAY},
     }
 
 

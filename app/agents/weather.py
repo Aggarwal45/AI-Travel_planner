@@ -2,8 +2,9 @@
 # far away. Reads trip_constraints, writes weather_info.
 # It does not use the LLM: there is nothing to judge, only data to fetch.
 
-from datetime import date, timedelta
+from datetime import timedelta
 
+from app import config
 from app.agents.common import call_tool, trip_dates
 
 # The weather tool has no forecast after this many days from today.
@@ -15,7 +16,7 @@ async def weather_agent(state, tools):
     first_day, last_day = trip_dates(trip)
     flags = []
 
-    if last_day > date.today() + timedelta(days=FORECAST_DAYS):
+    if last_day > config.today() + timedelta(days=FORECAST_DAYS):
         climate = await call_tool(
             tools, flags, "get_climate_average", city=trip["destination"], month=first_day.month
         )

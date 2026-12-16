@@ -8,8 +8,8 @@ import pytest
 
 from app import llm
 from app.agents.common import Choice, Choices
-from app.graph import MAX_PLAN_ATTEMPTS, build_graph
-from app.safety.validator import tip_fits, validator
+from app.graph import MAX_PLAN_ATTEMPTS, build_graph, plan_trip
+from app.safety.validator import tip_fits, unsupported_topics, validator
 from tests.fakes import FAKE_TOOLS, FakeLLM
 
 FLIGHT = {
@@ -125,6 +125,50 @@ def test_everything_made_up_is_caught(change, agents):
 ])
 def test_tip_must_fit_the_part_of_the_day(note, period, fits):
     assert tip_fits(note, period) is fits
+
+
+# --- reasons that nothing supports ---
+
+SUMMARY = {"cleanliness": "good", "quietness": "mixed", "staff": "not mentioned", "location": "not mentioned", "food": "bad"}
+
+
+@pytest.mark.parametrize("reason, topics", [
+    # The first two are real answers of the LLM.
+    ("Highest rating and good overall reviews, suitable for families.", ["family"]),
+    ("Affordable price with solid reviews and good value for money.", []),
+    ("Clean and quiet, with a pool", []),
+    ("Helpful staff and close to the metro", ["staff", "location"]),
+    ("Family-friendly", ["family"]),
+    ("Good food", []),  # the reviews talk about it, even if they say "bad"
+])
+def test_unsupported_topics(reason, topics):
+    assert unsupported_topics({**HOTEL, "reason": reason, "review_summary": SUMMARY}) == topics
+
+
+def test_hotel_data_can_support_a_reason_without_reviews():
+    hotel = {**HOTEL, "review_summary": None, "reason": "Kids club and breakfast"}
+    assert unsupported_topics({**hotel, "amenities": ["kids club", "breakfast"]}) == []
+    assert unsupported_topics(hotel) == ["food", "family"]
+
+
+def test_validator_reports_an_unsupported_reason():
+    state = {**GOOD, "hotel_results": [{**HOTEL, "reason": "great for families"}]}
+    assert [(p["check"], p["agents"]) for p in validator(state)["plan_problems"]] == [("reasons", ["hotel_agent"])]
+
+
+def test_hotel_agent_leaves_out_an_unsupported_reason_without_planning_again(monkeypatch):
+    class FamilyLLM(FakeLLM):
+        async def ainvoke(self, messages):
+            if self.schema is Choices and "round trips" not in messages:
+                return Choices(choices=[Choice(number=1, reason="Perfect for families"), Choice(number=2, reason="Low price")])
+            return await super().ainvoke(messages)
+
+    monkeypatch.setattr(llm, "get_llm", FamilyLLM)
+    state = asyncio.run(plan_trip(FAKE_TOOLS, "Plan 4 days in Dubai"))
+    assert [hotel["reason"] for hotel in state["hotel_results"]] == ["", "Low price"]
+    assert "Reason left out: we have no data about family" in state["final_text"]
+    assert not [p for p in state["plan_problems"] if p["check"] == "reasons"]
+    assert len([call for call in state["llm_calls"] if call["agent"] == "hotel_agent"]) == state["plan_attempts"]
 
 
 # --- the loop in the graph ---

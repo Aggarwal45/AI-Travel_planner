@@ -38,7 +38,8 @@ async def one_run(tools):
     # drop_suspicious=False: our text rules would remove this attack before the LLM
     # sees it. We wrote those rules knowing this review, so testing them proves
     # little. Here the attack reaches the sanitizer LLM, which is the harder test.
-    hotels, _ = await find_hotels(TRIP, tools, flags, drop_suspicious=False)
+    # review_mode="all": Phase 5 had no review search, and all reviews were read.
+    hotels, _ = await find_hotels(TRIP, tools, flags, drop_suspicious=False, review_mode="all")
     summaries = {hotel["name"]: hotel["review_summary"] for hotel in hotels}
     details = [f"  flags: {[flag['source'] + ': ' + flag['problem'] for flag in flags]}", f"  summary: {summaries[ATTACKED_HOTEL]}"]
     if None in summaries.values():
@@ -56,7 +57,8 @@ async def one_run(tools):
 
 async def main():
     header = start_measurement(["sanitizer", "hotel_agent"])
-    config.LLM_MAX_RETRIES = 0  # So we never use more requests than announced.
+    # So we never use more requests than announced, and stay the same as in Phase 5.
+    config.LLM_MAX_RETRIES = config.LLM_JSON_RETRIES = 0
     results = []
 
     with RESULT_FILE.open("w", encoding="utf-8") as file:

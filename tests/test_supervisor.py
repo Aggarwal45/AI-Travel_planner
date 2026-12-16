@@ -8,8 +8,7 @@ from typing import get_args
 
 import pytest
 
-from app import llm
-from app.agents import supervisor as supervisor_module
+from app import config, llm
 from app.agents.supervisor import SupervisorDecision, fill_defaults, supervisor
 from app.graph import AGENTS, build_graph
 from app.state import TripConstraints
@@ -18,7 +17,7 @@ from tests.fakes import FAKE_TOOLS, FakeLLM
 ALL_AGENTS = ["flight_agent", "hotel_agent", "weather_agent"]
 NOTHING_SAID = {
     "origin": None, "destination": "Goa", "start_date": None,
-    "days": None, "adults": None, "budget": None, "currency": None,
+    "days": None, "adults": None, "budget": None, "currency": None, "needs": [],
 }
 
 
@@ -118,12 +117,7 @@ def test_planning_again_runs_only_the_agents_that_can_fix_it_without_the_llm(mon
     (date(2026, 12, 21), "Monday 2026-12-28"),  # a Monday: next week, not today
 ])
 def test_prompt_tells_the_llm_when_next_week_starts(monkeypatch, today, next_monday):
-    class FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(today.year, today.month, today.day)
-
-    monkeypatch.setattr(supervisor_module, "date", FixedDate)
+    monkeypatch.setattr(config, "FIXED_TODAY", str(today))
     prompts = use_decision(monkeypatch, ALL_AGENTS)
     asyncio.run(supervisor({"user_query": "a request"}))
     assert f'"Next week" starts on {next_monday}' in prompts[0]

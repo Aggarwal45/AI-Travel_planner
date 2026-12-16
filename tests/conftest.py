@@ -10,3 +10,33 @@ os.environ["LLM_CACHE"] = "false"
 os.environ["LLM_REPLAY"] = "off"
 # Without a key, a test that forgets the fake LLM fails instead of using a real request.
 os.environ["LLM_API_KEY"] = ""
+
+import hashlib
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mcp_servers import retrieval
+
+
+def fake_embed(texts):
+    """Counts words, so texts that share words get similar vectors. It knows nothing about meaning."""
+    vectors = np.zeros((len(texts), 384))
+    vectors[:, 0] = 0.1  # So that a text is never only zeros.
+    for row, text in enumerate(texts):
+        for word in retrieval.words(text):
+            vectors[row, 1 + int(hashlib.md5(word.encode()).hexdigest(), 16) % 383] += 1
+    return vectors
+
+
+@pytest.fixture(autouse=True)
+def no_real_embedding_model(monkeypatch, request):
+    # The real model is a 90 MB download. Only tests marked "network" may use it.
+    # The index goes to a temporary folder, so fake vectors never replace the real ones.
+    with tempfile.TemporaryDirectory() as folder:
+        monkeypatch.setattr(retrieval, "INDEX_FILE", Path(folder) / "reviews.npz")
+        if "network" not in request.keywords:
+            monkeypatch.setattr(retrieval, "embed", fake_embed)
+        yield

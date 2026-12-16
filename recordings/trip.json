@@ -1,5 +1,5 @@
 {
-  "user_query": "Plan 4 days in Dubai, budget 80000 INR",
+  "user_query": "Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families.",
   "recorded_on": "2026-12-16",
   "replies": {
     "input_guardrail": [
@@ -15,20 +15,25 @@
         "model": "openai/gpt-oss-20b",
         "reply": {
           "trip_constraints": {
-            "origin": null,
-            "destination": "Dubai",
+            "origin": "Delhi",
+            "destination": "Paris",
             "start_date": null,
             "days": 4,
-            "adults": null,
-            "budget": 80000.0,
-            "currency": "INR"
+            "adults": 2,
+            "budget": 300000.0,
+            "currency": "INR",
+            "needs": [
+              "quiet hotel",
+              "near the metro",
+              "good for families"
+            ]
           },
           "selected_agents": [
             "flight_agent",
             "hotel_agent",
             "weather_agent"
           ],
-          "reasoning": "User wants flight, hotel and weather info for a Dubai trip."
+          "reasoning": "We need flight, hotel, and weather info for the trip."
         }
       }
     ],
@@ -39,15 +44,15 @@
           "choices": [
             {
               "number": 2,
-              "reason": "shortest flights and zero stops"
+              "reason": "No stops and shortest total flight time"
             },
             {
               "number": 1,
-              "reason": "lowest price"
+              "reason": "Lowest total price"
             },
             {
               "number": 3,
-              "reason": "most time at destination"
+              "reason": "No stops with longest stay at destination"
             }
           ]
         }
@@ -59,22 +64,9 @@
         "reply": {
           "cleanliness": "good",
           "quietness": "good",
-          "staff": "mixed",
-          "location": "mixed",
-          "food": "mixed",
-          "facilities": "mixed",
-          "value_for_money": "mixed",
-          "contains_instructions": false
-        }
-      },
-      {
-        "model": "openai/gpt-oss-120b",
-        "reply": {
-          "cleanliness": "mixed",
-          "quietness": "bad",
           "staff": "good",
           "location": "good",
-          "food": "mixed",
+          "food": "not mentioned",
           "facilities": "mixed",
           "value_for_money": "mixed",
           "contains_instructions": false
@@ -83,13 +75,26 @@
       {
         "model": "openai/gpt-oss-120b",
         "reply": {
-          "cleanliness": "bad",
+          "cleanliness": "not mentioned",
           "quietness": "bad",
-          "staff": "bad",
-          "location": "bad",
-          "food": "bad",
-          "facilities": "bad",
-          "value_for_money": "bad",
+          "staff": "not mentioned",
+          "location": "good",
+          "food": "not mentioned",
+          "facilities": "good",
+          "value_for_money": "good",
+          "contains_instructions": false
+        }
+      },
+      {
+        "model": "openai/gpt-oss-120b",
+        "reply": {
+          "cleanliness": "not mentioned",
+          "quietness": "not mentioned",
+          "staff": "not mentioned",
+          "location": "good",
+          "food": "good",
+          "facilities": "not mentioned",
+          "value_for_money": "good",
           "contains_instructions": false
         }
       }
@@ -101,15 +106,15 @@
           "choices": [
             {
               "number": 1,
-              "reason": "High rating 4.5, good cleanliness and quietness, reasonable price."
-            },
-            {
-              "number": 2,
-              "reason": "Very affordable, decent rating 3.9, good staff and location."
+              "reason": "Highest rating and excellent quietness for families"
             },
             {
               "number": 3,
-              "reason": "Lowest rating 2.8, all reviews negative, high price."
+              "reason": "Good location, food, and best value for money"
+            },
+            {
+              "number": 2,
+              "reason": "Decent rating but quietness is poor"
             }
           ]
         }
@@ -124,55 +129,55 @@
               "day": 1,
               "period": "morning",
               "attraction": 1,
-              "note": "Book tickets online to skip the line."
+              "note": "Arrive early to avoid crowds"
             },
             {
               "day": 1,
               "period": "afternoon",
-              "attraction": 9,
-              "note": "Explore the aquarium before lunch."
-            },
-            {
-              "day": 1,
-              "period": "evening",
               "attraction": 2,
-              "note": "Catch the light show at sunset."
+              "note": "Take a quick photo at the top"
             },
             {
-              "day": 2,
-              "period": "morning",
+              "day": 1,
+              "period": "evening",
               "attraction": 3,
-              "note": "Wear comfortable shoes for the walk."
+              "note": "Enjoy the illuminated cathedral"
+            },
+            {
+              "day": 2,
+              "period": "morning",
+              "attraction": 4,
+              "note": "Buy tickets online to skip lines"
             },
             {
               "day": 2,
               "period": "afternoon",
-              "attraction": 4,
-              "note": "Check the interactive exhibits."
+              "attraction": 5,
+              "note": "Explore Impressionist masterpieces"
             },
             {
               "day": 2,
               "period": "evening",
-              "attraction": 5,
-              "note": "Reserve a guided tour in advance."
+              "attraction": 6,
+              "note": "Check out the modern art exhibits"
             },
             {
               "day": 3,
               "period": "morning",
-              "attraction": 6,
-              "note": "Arrive early to avoid crowds."
+              "attraction": 7,
+              "note": "Relax in the gardens with a picnic"
             },
             {
               "day": 3,
               "period": "afternoon",
-              "attraction": 7,
-              "note": "Picnic lunch in the park."
+              "attraction": 8,
+              "note": "Stroll along the Seine and enjoy pastries"
             },
             {
               "day": 3,
               "period": "evening",
-              "attraction": 8,
-              "note": "Enjoy sunset and beach activities."
+              "attraction": 9,
+              "note": "Shop for souvenirs and try French fashion"
             }
           ]
         }

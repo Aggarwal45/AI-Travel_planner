@@ -97,15 +97,19 @@ def test_the_real_recording_still_fits_our_code(monkeypatch):
     query = json.loads(REAL_RECORDING.read_text(encoding="utf-8"))["user_query"]
     state = run(monkeypatch, "replay", query=query, fake=ForbiddenLLM)
 
-    assert state["trip_constraints"]["budget"] == 80000
-    assert [f["total_price"] for f in state["flight_results"]] == [31700, 23100, 34700]
+    assert state["trip_constraints"]["budget"] == 300000
+    # The real LLM once wrote all wishes as one sentence, and the fake LLM could not show that.
+    assert state["trip_constraints"]["needs"] == ["quiet hotel", "near the metro", "good for families"]
+    assert [f["total_price"] for f in state["flight_results"]] == [152600, 123400, 157400]
     assert [h["name"] for h in state["hotel_results"]] == [
-        "Marina Pearl Hotel", "Creekside Budget Inn", "Hotel Sunrise",
+        "Hôtel Petit Louvre", "Gare du Nord Express Hotel", "Montmartre View Inn",
     ]
-    assert state["weather_info"]["city"] == "Dubai"
-    assert state["budget_analysis"]["total"] == 31700 + 20400 + 25067
+    assert all(h["review_ids"] and "PM03" not in h["review_ids"] for h in state["hotel_results"])
+    # The real reason was "Highest rating and excellent quietness for families".
+    assert state["hotel_results"][0]["unsupported_topics"] == ["family"]
+    assert state["hotel_results"][0]["reason"] == ""
+    assert state["weather_info"]["city"] == "Paris"
+    assert state["budget_analysis"]["within_budget"] is True
     assert [len(day["slots"]) for day in state["itinerary_plan"]] == [3, 3, 3, 0]
-    assert state["itinerary_plan"][0]["slots"][0]["place"] == "Burj Khalifa"
-    # The real LLM wrote "before lunch" for this 14:00 visit again. Our code left it out.
-    assert state["itinerary_plan"][0]["slots"][1]["note"] == ""
+    assert state["itinerary_plan"][0]["slots"][0]["place"] == "Eiffel Tower"
     assert state["plan_problems"] == []

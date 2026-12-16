@@ -36,7 +36,7 @@ class SupervisorDecision(BaseModel):
 
 def is_future_date(text):
     try:
-        return date.fromisoformat(text) >= date.today()
+        return date.fromisoformat(text) >= config.today()
     except (TypeError, ValueError):  # None, or not a date.
         return False
 
@@ -56,7 +56,7 @@ def fill_defaults(constraints, selected_agents):
         filled["origin"] = config.DEFAULT_ORIGIN
         assumptions.append(f"starting from {filled['origin']}")
     if not is_future_date(filled["start_date"]):
-        filled["start_date"] = str(date.today() + timedelta(days=30))
+        filled["start_date"] = str(config.today() + timedelta(days=30))
         assumptions.append(f"starting on {filled['start_date']}")
     if not filled["days"] or filled["days"] < 1:
         filled["days"] = 3
@@ -85,7 +85,7 @@ async def supervisor(state):
     if state.get("plan_problems"):
         return plan_again(state, attempts)
 
-    today = date.today()
+    today = config.today()
     # LLMs are bad at calendars, so we work out "next week" ourselves.
     next_monday = today + timedelta(days=7 - today.weekday())
     prompt = PROMPT.format(today=f"{today:%A} {today}", next_monday=f"{next_monday:%A} {next_monday}")

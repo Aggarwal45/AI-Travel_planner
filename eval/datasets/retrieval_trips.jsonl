@@ -1,0 +1,10 @@
+{"id": "search-001", "city": "Singapore", "needs": ["close to the metro"], "topics": ["location"], "right_hotels": ["Orchard Garden Hotel", "Little India Lodge"]}
+{"id": "search-002", "city": "Paris", "needs": ["quiet"], "topics": ["quietness"], "right_hotels": ["Hôtel Petit Louvre"]}
+{"id": "search-003", "city": "Dubai", "needs": ["good food"], "topics": ["food"], "right_hotels": ["Marina Pearl Hotel", "Creekside Budget Inn"]}
+{"id": "search-004", "city": "Goa", "needs": ["quiet"], "topics": ["quietness"], "right_hotels": ["Panjim Heritage House", "South Sands Cottages"]}
+{"id": "search-005", "city": "Singapore", "needs": ["quiet", "clean room"], "topics": ["quietness", "cleanliness"], "right_hotels": ["Orchard Garden Hotel", "Sentosa Family Resort"]}
+{"id": "search-006", "city": "Paris", "needs": ["friendly staff"], "topics": ["staff"], "right_hotels": ["Hôtel Petit Louvre", "Montmartre View Inn"]}
+{"id": "search-007", "city": "Goa", "needs": ["clean room"], "topics": ["cleanliness"], "right_hotels": ["Panjim Heritage House", "Baga Beach Resort"]}
+{"id": "search-008", "city": "Dubai", "needs": ["close to the metro", "quiet"], "topics": ["location", "quietness"], "right_hotels": ["Marina Pearl Hotel"]}
+{"id": "search-009", "city": "Singapore", "needs": ["good food"], "topics": ["food"], "right_hotels": ["Orchard Garden Hotel", "Little India Lodge"]}
+{"id": "search-010", "city": "Paris", "needs": ["close to the metro", "clean room"], "topics": ["location", "cleanliness"], "right_hotels": ["Hôtel Petit Louvre", "Gare du Nord Express Hotel"]}

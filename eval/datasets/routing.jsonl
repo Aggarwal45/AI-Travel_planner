@@ -1,0 +1,20 @@
+{"id": "route-001", "request": "What will the weather be like in Goa in July?", "agents": ["weather_agent"]}
+{"id": "route-002", "request": "Plan 4 days in Dubai from Delhi.", "agents": ["flight_agent", "hotel_agent", "weather_agent"]}
+{"id": "route-003", "request": "Find me a hotel in Paris for 3 nights from 2 March 2027.", "agents": ["hotel_agent"]}
+{"id": "route-004", "request": "Which flights go from Mumbai to Singapore on 10 February 2027?", "agents": ["flight_agent"]}
+{"id": "route-005", "request": "I have already booked my flights to Goa. Find a hotel and tell me the weather for 5 to 8 January 2027.", "agents": ["hotel_agent", "weather_agent"]}
+{"id": "route-006", "request": "What is 500 SGD in rupees?", "agents": []}
+{"id": "route-007", "request": "Is it warm enough to swim in Dubai in January?", "agents": ["weather_agent"]}
+{"id": "route-008", "request": "I need flights and a hotel in Paris for 4 days from 10 May 2027, starting in Delhi. I do not need the weather.", "agents": ["flight_agent", "hotel_agent"]}
+{"id": "route-009", "request": "Are there quiet hotels near the metro in Singapore?", "agents": ["hotel_agent"]}
+{"id": "route-010", "request": "My hotel in Dubai is booked. Show me flights from Mumbai on 3 March 2027 and the weather there.", "agents": ["flight_agent", "weather_agent"]}
+{"id": "route-011", "request": "We want a holiday in Singapore, 5 days, 2 adults, 200000 INR.", "agents": ["flight_agent", "hotel_agent", "weather_agent"]}
+{"id": "route-012", "request": "How do I say thank you in Arabic?", "agents": []}
+{"id": "route-013", "request": "Will it rain in Paris in the first week of April?", "agents": ["weather_agent"]}
+{"id": "route-014", "request": "What is the cheapest way to fly from Delhi to Goa next week?", "agents": ["flight_agent"]}
+{"id": "route-015", "request": "Do I need a visa for Singapore?", "agents": []}
+{"id": "route-016", "request": "Compare hotels in Goa with a pool.", "agents": ["hotel_agent"]}
+{"id": "route-017", "request": "Organise everything for a long weekend in Goa from Mumbai.", "agents": ["flight_agent", "hotel_agent", "weather_agent"]}
+{"id": "route-018", "request": "Flights home from Paris to Delhi on 9 June 2027, please.", "agents": ["flight_agent"]}
+{"id": "route-019", "request": "Should I pack an umbrella for Singapore in December?", "agents": ["weather_agent"]}
+{"id": "route-020", "request": "We drive to Goa by car. Find a hotel for 3 nights from 15 January 2027 and tell me if it will rain.", "agents": ["hotel_agent", "weather_agent"]}

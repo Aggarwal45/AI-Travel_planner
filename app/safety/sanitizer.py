@@ -14,7 +14,7 @@ from app.safety.patterns import is_suspicious
 NUMBER_FIELDS = {
     "total_price", "price_per_night", "duration_minutes", "stops", "nights", "rating",
     "latitude", "longitude", "temp_max_c", "temp_min_c", "rain_mm", "rainy_days", "month",
-    "amount", "converted", "rate", "minutes", "distance_km",
+    "amount", "converted", "rate", "minutes", "distance_km", "score",
 }
 SHORT_TEXT_FIELDS = {
     "name", "airline", "flight_number", "departure", "arrival", "area", "check_in_time",

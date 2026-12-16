@@ -3,6 +3,7 @@
 # in the code and there is only one place to look when a setting is wrong.
 
 import os
+from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -32,12 +33,24 @@ if LLM_REPLAY not in ("record", "replay", "off"):
     raise ValueError("LLM_REPLAY in .env must be record, replay or off.")
 # How often to try again when the LLM provider is busy or we hit its rate limit.
 LLM_MAX_RETRIES = 2
+# How often to ask again when Groq answers json_validate_failed. LLM_MAX_RETRIES does not
+# cover this error. Each retry is a real request and is counted in llm_calls.
+LLM_JSON_RETRIES = 1
 
 # Used when the user does not say where the trip starts.
 DEFAULT_ORIGIN = os.getenv("DEFAULT_ORIGIN", "Delhi")
 
 # Values in .env are always text, so we turn "true" into a real True.
 MOCK_MODE = os.getenv("MOCK_MODE", "true").strip().lower() == "true"
+
+# Only for the evaluation, e.g. 2026-12-16. Prompts contain today's date, so without this
+# the same test case would be a different question every day. Empty = the real date.
+FIXED_TODAY = os.getenv("FIXED_TODAY", "")
+
+
+def today():
+    return date.fromisoformat(FIXED_TODAY) if FIXED_TODAY else date.today()
+
 
 # Used in later phases. They can stay empty for now.
 NOMINATIM_USER_AGENT = os.getenv("NOMINATIM_USER_AGENT", "")

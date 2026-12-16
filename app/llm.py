@@ -32,6 +32,17 @@ def get_llm(model):
     )
 
 
+class InvalidJsonError(RuntimeError):
+    """The provider could not turn the LLM's answer into JSON. Asking again may help."""
+
+
+def is_invalid_json(error):
+    """True only for Groq's error json_validate_failed, not for other bad requests."""
+    body = getattr(error, "body", None)
+    details = body.get("error") if isinstance(body, dict) else None
+    return isinstance(details, dict) and details.get("code") == "json_validate_failed"
+
+
 async def send_to_llm(agent, model, schema, messages):
     """Make one real request. Returns (answer, seconds)."""
     # strict=True makes the provider follow the shape exactly, so we get a Python
@@ -42,10 +53,30 @@ async def send_to_llm(agent, model, schema, messages):
     try:
         answer = await llm.ainvoke(messages)
     except Exception as error:
+        if is_invalid_json(error):
+            raise InvalidJsonError(f"The LLM call of {agent} failed (json_validate_failed).") from error
         # Each provider has its own error types, so we turn them all into one
         # clear message. "from error" keeps the original for debugging.
         raise RuntimeError(f"The LLM call of {agent} failed ({type(error).__name__}).") from error
     return answer, round(time.perf_counter() - started, 2)
+
+
+async def send_with_retry(agent, model, schema, messages):
+    """Returns (answer, seconds, retries). Asks again only after json_validate_failed.
+
+    Strict JSON should never fail, but with gpt-oss on Groq it sometimes does, and
+    without a retry one such error ends the whole trip.
+    """
+    started = time.perf_counter()
+    retries = 0
+    while True:
+        try:
+            answer, _ = await send_to_llm(agent, model, schema, messages)
+            return answer, round(time.perf_counter() - started, 2), retries
+        except InvalidJsonError:
+            if retries >= config.LLM_JSON_RETRIES:
+                raise
+            retries += 1
 
 
 async def ask_llm(agent, schema, messages):
@@ -57,17 +88,17 @@ async def ask_llm(agent, schema, messages):
 
     if config.LLM_REPLAY == "replay":
         answer, model = next_reply(agent, schema)
-        return answer, {"agent": agent, "model": model, "seconds": 0, "source": "recording"}
+        return answer, {"agent": agent, "model": model, "seconds": 0, "source": "recording", "retries": 0}
 
     answer = load_reply(model, schema, messages) if config.LLM_CACHE else None
     if answer:
-        seconds, source = 0, "cache"
+        seconds, source, retries = 0, "cache", 0
     else:
-        answer, seconds = await send_to_llm(agent, model, schema, messages)
+        answer, seconds, retries = await send_with_retry(agent, model, schema, messages)
         source = "llm"
         if config.LLM_CACHE:
             save_reply(model, schema, messages, answer)
 
     if config.LLM_REPLAY == "record":
         record_reply(agent, model, answer)
-    return answer, {"agent": agent, "model": model, "seconds": seconds, "source": source}
+    return answer, {"agent": agent, "model": model, "seconds": seconds, "source": source, "retries": retries}
