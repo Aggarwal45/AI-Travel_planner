@@ -2,13 +2,18 @@
 # render_plan is what the user sees. render_run_info is for us.
 
 
+PRICE_NOTE = "    Reason left out: it did not fit the real prices"
+
+
 def flight_lines(flights):
     lines = ["", "Flights:"]
     if not flights:
         lines.append("  No flights found.")
     for option in flights:
         strengths = ", ".join(option["strengths"])
-        lines.append(f"  INR {option['total_price']} there and back ({strengths}). {option['reason']}")
+        lines.append(f"  INR {option['total_price']} there and back ({strengths}). {option['reason']}".rstrip())
+        if option.get("wrong_price_claim"):
+            lines.append(PRICE_NOTE)
         for way in ["outbound", "return"]:
             flight = option[way]
             lines.append(f"    {way:<8} {flight['airline']} {flight['flight_number']}, {flight['departure']} -> {flight['arrival']}")
@@ -21,6 +26,8 @@ def hotel_lines(hotels):
         lines.append("  No hotels found.")
     for hotel in hotels:
         lines.append(f"  {hotel['name']}, rating {hotel['rating']}, INR {hotel['total_price']} per room. {hotel['reason']}".rstrip())
+        if hotel.get("wrong_price_claim"):
+            lines.append(PRICE_NOTE)
         if hotel.get("unsupported_topics"):
             lines.append(f"    Reason left out: we have no data about {', '.join(hotel['unsupported_topics'])}")
         if hotel.get("review_ids"):

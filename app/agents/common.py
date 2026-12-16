@@ -1,15 +1,20 @@
 # Helpers shared by the agents: call an MCP tool, work out the trip dates, and
 # let the LLM choose the best options from a list.
 
+import asyncio
 import json
 from datetime import date, timedelta
 
+from langchain_core.tools import ToolException
 from pydantic import BaseModel, Field
 
 from app.llm import ask_llm
 from app.safety.sanitizer import clean_answer
+from app.safety.validator import wrong_price_claim
 
 MAX_CHOICES = 3
+# Longer than the 3 attempts of 30 seconds in mcp_servers/common.py, so this only stops a tool that hangs.
+TOOL_TIMEOUT_SECONDS = 100
 
 
 async def call_tool(tools, flags, name, **arguments):
@@ -18,17 +23,44 @@ async def call_tool(tools, flags, name, **arguments):
     Every agent gets its data through this function, so nothing can skip the
     sanitizer. Anything suspicious is added to the list flags.
     """
-    answer = await tools[name].ainvoke(arguments)
+    try:
+        answer = await asyncio.wait_for(tools[name].ainvoke(arguments), TOOL_TIMEOUT_SECONDS)
+    except TimeoutError:
+        raise ToolException(f"The tool {name} did not answer in time.") from None
     # An MCP answer is a list of content blocks. Ours is JSON text in the first one.
     return clean_answer(name, json.loads(answer[0]["text"]), flags)
 
 
 def feedback(state, agent):
-    """Tell an agent why the last plan failed. Empty when this is the first plan."""
+    """Tell an agent why we plan again. Empty when this is the first plan."""
+    text = ""
+    if state.get("wanted_changes"):
+        # All of them: otherwise the second change would undo the first one.
+        text += f"\nThe user saw a plan and asked for these changes, the newest last: {json.dumps(state['wanted_changes'])}"
     messages = [p["message"] for p in state.get("plan_problems", []) if agent in p["agents"]]
-    if not messages:
-        return ""
-    return f"\nThe last plan failed a check, so choose differently: {' '.join(messages)}"
+    if messages:
+        text += f"\nThe last plan failed a check, so choose differently: {' '.join(messages)}"
+    return text
+
+
+def only_cheaper(state, agent, options, price_key):
+    """If the user asked for something cheaper, keep only the options below the old price."""
+    limit = state.get("price_limits", {}).get(agent)
+    if limit is None:
+        return options
+    cheaper = [option for option in options if option[price_key] < limit]
+    # If nothing is cheaper, keep the old price and never offer a higher one. The validator tells the user.
+    return cheaper or [option for option in options if option[price_key] == limit] or options
+
+
+def leave_out_wrong_price_claims(best, options):
+    """The LLM once called a hotel the cheapest that was not. Leaving out the reason is free,
+    planning again would cost requests."""
+    prices = [option["total_price"] for option in options]
+    for option in best:
+        option["wrong_price_claim"] = wrong_price_claim(option["reason"], option["total_price"], prices)
+        if option["wrong_price_claim"]:
+            option["reason"] = ""
 
 
 def trip_dates(constraints):

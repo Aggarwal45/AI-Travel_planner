@@ -1,12 +1,11 @@
 # Safety layer 4: the last check, on the exact text the user will see.
 # It removes personal data, links and text that looks like an attack.
-# It uses rules only. Writes final_text.
+# It uses rules only. Reads and writes final_text.
 
 import re
 
 from app.safety.patterns import INJECTION_PATTERNS
 from app.safety.sanitizer import flag
-from app.summary import render_plan
 
 REMOVED = "[removed]"
 
@@ -37,6 +36,17 @@ def clean_output(text):
     return text, flags
 
 
+def clean_data(data):
+    """Clean every text inside lists and dictionaries. The API sends data, not one text."""
+    if isinstance(data, str):
+        return clean_output(data)[0]
+    if isinstance(data, list):
+        return [clean_data(item) for item in data]
+    if isinstance(data, dict):
+        return {key: clean_data(value) for key, value in data.items()}
+    return data
+
+
 def output_guardrail(state):
-    text, flags = clean_output(render_plan(state))
+    text, flags = clean_output(state["final_text"])
     return {"final_text": text, "security_flags": flags}

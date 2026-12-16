@@ -1,4 +1,5 @@
 # Safety layer 1: checks the user's request before any agent runs.
+# A change request at the review is checked in the same way, or it would be a way around this.
 # First free rules, then one small LLM call for what rules cannot judge.
 # Writes blocked_reason: None = the request may continue.
 
@@ -32,13 +33,16 @@ class RequestCheck(BaseModel):
 
 
 async def input_guardrail(state):
-    request = state["user_query"]
+    change = state.get("human_feedback")
+    request = change or state["user_query"]
     if len(request) > MAX_REQUEST_LENGTH:
         return {"blocked_reason": f"Please use at most {MAX_REQUEST_LENGTH} characters."}
     if is_suspicious(request):
         return {"blocked_reason": REASONS["injection"]}
 
-    messages = [("system", PROMPT), ("human", f"Request to classify:\n{request}")]
+    # "Cheaper please" alone does not sound like travel.
+    title = "Request to change the travel plan, to classify" if change else "Request to classify"
+    messages = [("system", PROMPT), ("human", f"{title}:\n{request}")]
     check, llm_call = await ask_llm("input_guardrail", RequestCheck, messages)
     # We show our own text, never one the LLM wrote about a possible attack.
     return {"blocked_reason": REASONS.get(check.category), "llm_calls": [llm_call]}

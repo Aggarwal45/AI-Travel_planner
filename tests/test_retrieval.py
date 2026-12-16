@@ -168,3 +168,13 @@ def test_real_model_finds_the_same_meaning_in_other_words():
                {"id": "2", "text": "Breakfast buffet is huge."}]
     vectors = retrieval.embed([review["text"] for review in reviews])
     assert retrieval.search("is it noisy?", reviews, vectors)[0]["id"] == "1"
+
+
+# --- without Postgres ---
+
+def test_the_search_falls_back_to_numpy_and_says_so(monkeypatch, capsys):
+    expected = search_reviews("Hotel Sunrise", "Dubai", "clean room")
+    # Nothing listens on port 1, so the connection fails at once.
+    monkeypatch.setattr("app.config.DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    assert search_reviews("Hotel Sunrise", "Dubai", "clean room") == expected
+    assert "without Postgres" in capsys.readouterr().err

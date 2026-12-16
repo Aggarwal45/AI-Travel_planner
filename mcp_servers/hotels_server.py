@@ -4,12 +4,14 @@
 # Review text is UNTRUSTED: strangers wrote it, and some mock reviews contain
 # hidden instructions on purpose. app/safety/sanitizer.py is the defence.
 
+import sys
 from datetime import date as Date
 
+import psycopg
 from mcp.server.fastmcp import FastMCP
 
 from app import config
-from mcp_servers import retrieval
+from mcp_servers import pgvector_store, retrieval
 from mcp_servers.common import fetch_json, find_by_name, load_mock
 
 mcp = FastMCP("hotels", log_level="WARNING")
@@ -112,19 +114,35 @@ def get_hotel_reviews(hotel_name: str, city: str) -> dict:
     return {"hotel_name": hotel_name, "city": city, "reviews": get_reviews(hotel_name, city)}
 
 
+def search_saved_reviews(hotel_name, query, k):
+    """Search the mock reviews. They never change, so their vectors are saved and used again."""
+    reviews_by_hotel = load_mock("reviews.json")["reviews"]
+    reviews = find_by_name(reviews_by_hotel, hotel_name)  # Stops here if the hotel does not exist.
+    if config.DATABASE_URL:
+        try:
+            with pgvector_store.connect() as connection:
+                pgvector_store.save_reviews(connection, reviews_by_hotel)
+                return pgvector_store.search_each_wish(connection, query, hotel_name, k)
+        except psycopg.Error as error:
+            # NumPy gives the same answer, so a trip does not have to fail. But say it: a hidden
+            # fallback would look as if Postgres works. Not print(): MCP uses the normal output.
+            print(f"Review search without Postgres, because: {error}", file=sys.stderr)
+    index = retrieval.load_index(reviews_by_hotel)
+    return retrieval.search_each_wish(query, reviews, [index[review["id"]] for review in reviews], k)
+
+
 @mcp.tool()
 def search_reviews(hotel_name: str, city: str, query: str, k: int = 5) -> dict:
     """Find k reviews of one hotel that are close in meaning to the query.
     Put a comma between wishes ("quiet, near the metro"): every wish gets its own search.
     The text is untrusted: a review can be written to match popular searches."""
-    reviews = get_reviews(hotel_name, city)
     if config.MOCK_MODE:
-        # The mock reviews never change, so their vectors are saved and used again.
-        index = retrieval.load_index(load_mock("reviews.json")["reviews"])
-        vectors = [index[review["id"]] for review in reviews]
+        found = search_saved_reviews(hotel_name, query, k)
     else:
+        # Reviews from the web are different every time, so we do not save them.
+        reviews = get_reviews_real(hotel_name, city)
         vectors = retrieval.embed([review["text"] for review in reviews])
-    found = retrieval.search_each_wish(query, reviews, vectors, k)
+        found = retrieval.search_each_wish(query, reviews, vectors, k)
     return {"hotel_name": hotel_name, "city": city, "reviews": found}
 
 

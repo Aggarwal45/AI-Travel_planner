@@ -83,20 +83,27 @@ def search(query, reviews, vectors, k=5):
     return best_first(reviews, scores, k)
 
 
-def search_each_wish(query, reviews, vectors, k=5):
-    """Split "quiet, near metro" at the commas, search every wish, and take turns:
-    the best review of each wish first, then the second best of each, and so on.
+def split_wishes(query):
+    """Split "quiet, near metro" at the commas."""
+    return [wish.strip() for wish in query.split(",") if wish.strip()]
 
-    One search for all wishes looks for a review that fits a bit of everything, and then
-    misses the review that is only about the metro. See eval/results/retrieval.md.
-    """
-    wishes = [wish.strip() for wish in query.split(",") if wish.strip()]
-    results = [search(wish, reviews, vectors, k) for wish in wishes]
+
+def take_turns(results, k):
+    """The best review of each wish first, then the second best of each, and so on."""
     found = {}
     for same_place in zip(*results):
         for review in same_place:
             found.setdefault(review["id"], review)  # A review can fit two wishes. Keep it once.
     return list(found.values())[:k]
+
+
+def search_each_wish(query, reviews, vectors, k=5):
+    """Search every wish on its own.
+
+    One search for all wishes looks for a review that fits a bit of everything, and then
+    misses the review that is only about the metro. See eval/results/retrieval.md.
+    """
+    return take_turns([search(wish, reviews, vectors, k) for wish in split_wishes(query)], k)
 
 
 def words(text):

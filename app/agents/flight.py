@@ -4,7 +4,7 @@
 
 from datetime import datetime
 
-from app.agents.common import call_tool, choose_best, feedback, trip_dates
+from app.agents.common import call_tool, choose_best, feedback, leave_out_wrong_price_claims, only_cheaper, trip_dates
 
 
 def round_trips(outbound_flights, return_flights):
@@ -88,7 +88,10 @@ async def flight_agent(state, tools):
         f"Compare these round trips by price, travel time and stops. Prices are in INR."
         f"{feedback(state, 'flight_agent')}"
     )
-    best, llm_calls = await choose_best("flight_agent", options, task)
+    best, llm_calls = await choose_best(
+        "flight_agent", only_cheaper(state, "flight_agent", options, "total_price"), task
+    )
+    leave_out_wrong_price_claims(best, options)
     return {
         "flight_results": best,
         "found_flights": options,

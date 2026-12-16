@@ -29,13 +29,24 @@ def find_by_name(data, name):
     raise ValueError(f"No mock data for '{name}'. Available: {', '.join(data)}")
 
 
-def fetch_json(method, url, **options):
-    """Call a web API and return its JSON answer."""
+# Errors that are often gone a moment later. Not 429 (too many requests): asking again at
+# once would make it worse. Not 400 or 401: the same question gets the same answer.
+TRY_AGAIN = {500, 502, 503, 504}
+
+
+def fetch_json(method, url, retries=2, **options):
+    """Call a web API and return its JSON answer. Free services fail sometimes, so we try again."""
     host = httpx.URL(url).host
-    try:
-        response = httpx.request(method, url, timeout=30, **options)
-    except httpx.RequestError as error:
-        raise RuntimeError(f"Could not reach {host}: {type(error).__name__}") from None
+    for attempt in range(retries + 1):
+        last_attempt = attempt == retries
+        try:
+            response = httpx.request(method, url, timeout=30, **options)
+            if response.status_code not in TRY_AGAIN or last_attempt:
+                break
+        except httpx.RequestError as error:
+            if last_attempt:
+                raise RuntimeError(f"Could not reach {host}: {type(error).__name__}") from None
+        time.sleep(attempt + 1)  # Wait a little longer every time.
 
     # We write our own error message because the one from httpx contains the full
     # URL, and for some APIs the URL contains our secret key. Tool errors are

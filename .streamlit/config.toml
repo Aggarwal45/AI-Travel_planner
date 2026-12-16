@@ -1,0 +1,13 @@
+# Settings of the web page. Streamlit reads this file by itself.
+
+[server]
+# Only this computer. The default is the whole network, and the planner has no login.
+address = "127.0.0.1"
+showEmailPrompt = false
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+# Send no usage data to Streamlit.
+gatherUsageStats = false

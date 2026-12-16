@@ -65,8 +65,8 @@ def test_only_selected_agents_run_and_join_runs_once(monkeypatch, selected):
     use_decision(monkeypatch, selected)
     nodes, state = visited_nodes()
     assert nodes[:2] == ["input_guardrail", "supervisor"]
-    assert sorted(nodes[2:-2]) == sorted(set(selected))
-    assert nodes[-2:] == ["join", "output_guardrail"]
+    assert sorted(nodes[2:-3]) == sorted(set(selected))
+    assert nodes[-3:] == ["join", "final_response", "output_guardrail"]
     assert state["reasoning"] == "because"
     assert state["plan_attempts"] == 1
 
@@ -75,7 +75,9 @@ def test_a_whole_trip_also_gets_a_budget_and_then_an_itinerary(monkeypatch):
     use_decision(monkeypatch, ALL_AGENTS)
     nodes, state = visited_nodes()
     assert sorted(nodes[2:5]) == ALL_AGENTS  # at the same time, so in any order
-    assert nodes[5:] == ["join", "budget_agent", "itinerary_agent", "validator", "output_guardrail"]
+    assert nodes[5:] == [
+        "join", "budget_agent", "itinerary_agent", "validator", "human_review", "final_response", "output_guardrail",
+    ]
     assert "budget_analysis" in state and "itinerary_plan" in state
 
 
@@ -89,7 +91,7 @@ def test_agents_that_did_not_run_leave_no_results(monkeypatch):
 def test_no_selected_agent_ends_the_graph(monkeypatch):
     use_decision(monkeypatch, [])
     nodes, state = visited_nodes()
-    assert nodes == ["input_guardrail", "supervisor", "output_guardrail"]
+    assert nodes == ["input_guardrail", "supervisor", "final_response", "output_guardrail"]
     assert "None of my agents can help" in state["final_text"]
 
 

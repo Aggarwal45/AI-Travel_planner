@@ -32,6 +32,10 @@ class TripConstraints(BaseModel):
 # and each node fills in its part.
 class TravelState(TypedDict, total=False):
     user_query: str
+    user_details: dict  # only what the user said, without our assumptions
+    human_feedback: str | None  # a change the user just asked for, not handled yet
+    wanted_changes: list  # all changes the user asked for, handled, oldest first
+    price_limits: dict  # {agent: price}, when the user asked for something cheaper than that
     blocked_reason: str | None  # None = the input guardrail let the request pass
     trip_constraints: dict
     assumptions: list  # what we filled in because the user did not say it

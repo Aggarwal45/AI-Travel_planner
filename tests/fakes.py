@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage
 
 from app.agents.common import Choice, Choices
 from app.agents.itinerary import Itinerary, Visit
-from app.agents.supervisor import SupervisorDecision
+from app.agents.supervisor import ChangeDecision, SupervisorDecision
 from app.safety.input_guardrail import RequestCheck
 from app.safety.sanitizer import ReviewSummary
 from app.state import TripConstraints
@@ -35,10 +35,12 @@ class FakeLLM:
     async def ainvoke(self, messages):
         if self.schema == "tools":
             return single_agent_step(messages)
-        if self.schema is SupervisorDecision:
+        if self.schema in (SupervisorDecision, ChangeDecision):
             request = messages[-1][1].lower()
             only_weather = "weather" in request
-            return SupervisorDecision(
+            extra = {"cheaper": []} if self.schema is ChangeDecision else {}
+            return self.schema(
+                **extra,
                 trip_constraints=TripConstraints(
                     origin=None, destination="Dubai", start_date=None, days=4,
                     adults=None, budget=80000, currency="INR",

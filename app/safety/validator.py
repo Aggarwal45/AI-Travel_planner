@@ -29,6 +29,11 @@ REVIEW_TOPIC_WORDS = {
 }
 
 
+# "not the cheapest" is no claim that it is the cheapest.
+CHEAPEST_WORDS = r"(?<!not the )\b(cheapest|lowest (total )?(price|cost|fare)|least expensive)\b"
+CHEAPER_WORDS = r"\b(cheaper|less expensive)\b"
+
+
 def problem(check, message, agents):
     return {"check": check, "message": message, "agents": agents}
 
@@ -52,6 +57,14 @@ def unsupported_topics(hotel):
     ]
 
 
+def wrong_price_claim(reason, price, all_prices):
+    """True if a reason says "cheapest" or "cheaper", but the real prices say something else."""
+    if re.search(CHEAPEST_WORDS, reason, re.IGNORECASE) and price > min(all_prices):
+        return True
+    # We do not know what it is compared with. It is surely wrong only if nothing costs more.
+    return bool(re.search(CHEAPER_WORDS, reason, re.IGNORECASE)) and price >= max(all_prices)
+
+
 def check_budget(state):
     budget = state["budget_analysis"]
     if budget["within_budget"] is not False:
@@ -71,6 +84,18 @@ def check_budget(state):
         f"Put a cheaper option first.",
         ["flight_agent", "hotel_agent"],
     )]
+
+
+def check_cheaper(state):
+    """The user asked for something cheaper. Say it if there was nothing."""
+    limits, problems = state.get("price_limits", {}), []
+    for agent, results, price_key, name in [
+        ("hotel_agent", "hotel_results", "price_per_night", "hotel"),
+        ("flight_agent", "flight_results", "total_price", "flight"),
+    ]:
+        if agent in limits and state[results] and state[results][0][price_key] >= limits[agent]:
+            problems.append(problem("cheaper", f"We found no cheaper {name}.", []))
+    return problems
 
 
 def check_complete(state):
@@ -169,6 +194,19 @@ def check_tips(state):
     ]
 
 
+def check_price_claims(state):
+    problems = []
+    for agent, results, found in [
+        ("hotel_agent", "hotel_results", "found_hotels"), ("flight_agent", "flight_results", "found_flights"),
+    ]:
+        prices = [option["total_price"] for option in state[found]]
+        problems += [
+            problem("price claims", "A reason says cheap, but the price says something else.", [agent])
+            for option in state[results] if wrong_price_claim(option["reason"], option["total_price"], prices)
+        ]
+    return problems
+
+
 def check_reasons(state):
     return [
         problem("reasons", f"The reason for {hotel['name']} talks about {topic}, but we have no data on it.", ["hotel_agent"])
@@ -177,8 +215,9 @@ def check_reasons(state):
 
 
 CHECKS = [
-    check_budget, check_complete, check_days, check_arrival,
+    check_budget, check_cheaper, check_complete, check_days, check_arrival,
     check_repeats, check_travel, check_grounding, check_tips, check_reasons,
+    check_price_claims,
 ]
 
 

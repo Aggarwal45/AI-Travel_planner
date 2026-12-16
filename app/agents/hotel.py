@@ -5,7 +5,7 @@
 
 from datetime import timedelta
 
-from app.agents.common import call_tool, choose_best, feedback, trip_dates
+from app.agents.common import call_tool, choose_best, feedback, leave_out_wrong_price_claims, only_cheaper, trip_dates
 from app.safety.patterns import is_suspicious
 from app.safety.sanitizer import read_reviews
 from app.safety.validator import unsupported_topics
@@ -79,7 +79,9 @@ async def hotel_agent(state, tools):
     )
     # The ids mean nothing to the LLM, so we leave them out and add them back below.
     options = [{key: hotel[key] for key in hotel if key != "review_ids"} for hotel in hotels]
+    options = only_cheaper(state, "hotel_agent", options, "price_per_night")
     best, choice_calls = await choose_best("hotel_agent", options, task)
+    leave_out_wrong_price_claims(best, hotels)
     review_ids = {hotel["name"]: hotel["review_ids"] for hotel in hotels}
     for hotel in best:
         hotel["review_ids"] = review_ids[hotel["name"]]

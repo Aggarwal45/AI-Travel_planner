@@ -9,18 +9,18 @@ import pytest
 from app import llm
 from app.agents.common import Choice, Choices
 from app.graph import MAX_PLAN_ATTEMPTS, build_graph, plan_trip
-from app.safety.validator import tip_fits, unsupported_topics, validator
+from app.safety.validator import tip_fits, unsupported_topics, validator, wrong_price_claim
 from tests.fakes import FAKE_TOOLS, FakeLLM
 
 FLIGHT = {
     "outbound": {"flight_number": "GW 512", "arrival": "2027-01-14 06:40"},
     "return": {"flight_number": "SI 102", "departure": "2027-01-15 21:00"},
-    "total_price": 30000,
+    "total_price": 30000, "reason": "",
 }
 LATE_FLIGHT = {
     "outbound": {"flight_number": "SI 411", "arrival": "2027-01-15 07:35"},
     "return": {"flight_number": "SI 102", "departure": "2027-01-15 21:00"},
-    "total_price": 20000,
+    "total_price": 20000, "reason": "",
 }
 HOTEL = {"name": "Nice Hotel", "total_price": 10000}
 
@@ -231,3 +231,34 @@ def test_an_impossible_budget_stops_after_one_attempt(monkeypatch):
     nodes, state = run_with_choices(monkeypatch, budget=1000)
     assert nodes.count("supervisor") == 1
     assert "Even the cheapest options" in state["final_text"]
+
+
+# --- words about the price ---
+
+@pytest.mark.parametrize("reason, price, wrong", [
+    ("Cheapest but noisy.", 32400, True),  # From a real run: another hotel cost 23700.
+    ("Cheapest with good value.", 23700, False),
+    ("Lowest total price", 52500, True),
+    ("Cheaper than the others", 32400, False),  # One other hotel costs more, so it can be true.
+    ("Cheaper than the others", 52500, True),
+    ("Not the cheapest, but quiet", 52500, False),
+    ("Best rating", 52500, False),
+])
+def test_price_words_must_fit_the_real_prices(reason, price, wrong):
+    assert wrong_price_claim(reason, price, [52500, 32400, 23700]) is wrong
+
+
+def test_a_wrong_price_claim_is_left_out_without_planning_again(monkeypatch):
+    class WrongClaim(FakeLLM):
+        async def ainvoke(self, messages):
+            answer = await super().ainvoke(messages)
+            if hasattr(answer, "choices"):
+                answer.choices[0].number, answer.choices[0].reason = 1, "the cheapest of all"
+            return answer
+
+    monkeypatch.setattr(llm, "get_llm", WrongClaim)
+    state = asyncio.run(plan_trip(FAKE_TOOLS, "Plan 4 days in Dubai"))
+    assert state["hotel_results"][0]["reason"] == ""  # Option 1 is the Marina Pearl, not the cheapest.
+    assert "did not fit the real prices" in state["final_text"]
+    assert state["plan_attempts"] == 1
+

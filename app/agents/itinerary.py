@@ -6,10 +6,12 @@ import json
 from datetime import datetime, timedelta
 from typing import Literal
 
+from langchain_core.tools import ToolException
 from pydantic import BaseModel, Field
 
 from app.agents.common import call_tool, feedback, trip_dates
 from app.llm import ask_llm
+from app.safety.sanitizer import flag
 from app.safety.validator import tip_fits
 
 PERIODS = {
@@ -67,6 +69,23 @@ def keep_valid_visits(visits, free, attractions):
     return kept
 
 
+def position(place):
+    """The coordinates if we have them. A map may not know the name of a real hotel."""
+    if place.get("latitude") is None or place.get("longitude") is None:
+        return place["name"]
+    return f"{place['latitude']},{place['longitude']}"
+
+
+async def minutes_between(tools, flags, start, end):
+    """Travel time in minutes, or None. One unknown travel time must not stop the whole trip."""
+    try:
+        travel = await call_tool(tools, flags, "travel_time", place_a=position(start), place_b=position(end))
+    except ToolException:
+        flags.append(flag("travel_time", f"no travel time to {end['name']}"))
+        return None
+    return travel["minutes"]
+
+
 async def find_places(tools, flags, city, hotel):
     """Return {number: attraction}, each with its travel time from the hotel."""
     places = []
@@ -75,8 +94,7 @@ async def find_places(tools, flags, city, hotel):
         places += found["attractions"][:MAX_PER_CATEGORY]
     for place in places:
         if hotel:
-            trip = await call_tool(tools, flags, "travel_time", place_a=hotel["name"], place_b=place["name"])
-            place["minutes_from_hotel"] = trip["minutes"]
+            place["minutes_from_hotel"] = await minutes_between(tools, flags, hotel, place)
     return {number: place for number, place in enumerate(places, start=1)}
 
 
@@ -111,7 +129,7 @@ async def itinerary_agent(state, tools):
     plan = []
     for number, day in dates.items():
         slots = []
-        previous_place = hotel["name"] if hotel else None  # Every day starts at the hotel.
+        previous_place = hotel  # Every day starts at the hotel.
         for period in free[number]:
             visit = kept.get((number, period))
             if not visit:
@@ -119,8 +137,7 @@ async def itinerary_agent(state, tools):
             place = attractions[visit.attraction]
             minutes = None
             if previous_place:
-                travel = await call_tool(tools, flags, "travel_time", place_a=previous_place, place_b=place["name"])
-                minutes = travel["minutes"]
+                minutes = await minutes_between(tools, flags, previous_place, place)
             start, end = PERIODS[period]
             slots.append({
                 "period": period, "start": start, "end": end,
@@ -130,7 +147,7 @@ async def itinerary_agent(state, tools):
                 # out such a tip is free. Planning again for it would cost requests.
                 "note": visit.note if tip_fits(visit.note, period) else "",
             })
-            previous_place = place["name"]
+            previous_place = place
         plan.append({"day": number, "date": str(day), "slots": slots})
 
     return {

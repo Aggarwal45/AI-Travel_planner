@@ -772,3 +772,165 @@ We save the raw output and calculate the scores later. So a mistake in the scori
 1. Why do we save the commit and the settings with every run?
 2. Why must a rate limit not count as a failure, but an unusable answer must?
 3. 0 of 10 attacks worked. Why may you not say "our system is safe"?
+
+---
+
+## Phase 6: Human review and Postgres memory
+
+### What we built
+
+| File | What it does |
+|---|---|
+| `app/human_review.py` | The graph stops here, shows the plan and waits for "approve" or a change |
+| `app/memory.py` | Opens the memory: Postgres, or the computer's memory if `DATABASE_URL` is empty |
+| `app/planner.py` | Start a trip, answer the review, or continue a trip that stopped. The API in Phase 7 uses it too |
+| `app/cli.py` | The same in the terminal |
+| `app/agents/final_response.py` | Writes the final plan with only the approved flight and hotel. No LLM |
+| `mcp_servers/pgvector_store.py` | The review search inside Postgres |
+
+### How the data flows
+
+```
+... -> validator -> human_review   (the state is saved, the program may stop here)
+                      |
+   "approve"          +--> final_response -> output_guardrail -> END
+                      |
+   "no museums"       +--> input_guardrail -> supervisor -> only the agents that must run again
+                                |                                     |
+                                +-- refused: show the same plan       +--> a new plan, human_review again
+```
+
+1. After every node, LangGraph saves the whole state in Postgres under the `thread_id` of the trip.
+2. `interrupt(...)` in `human_review` stops the graph. Nothing is running while it waits. The trip is only rows in a table.
+3. `Command(resume=...)` continues it. `human_review` runs again from its first line, and this time `interrupt` returns the answer.
+4. For a change, the LLM returns the trip details again with the change. Then code compares old and new details and decides what must be searched again.
+
+### Key ideas
+
+- **Checkpointer and `thread_id`:** one trip is one thread. If the program stops because of an error, `--resume` continues with the missing steps. The LLM replies we already have are saved, so they cost no new requests.
+- **A change is checked like a first request.** Otherwise the review would be a way around the input guardrail. If a change is refused, the plan stays.
+- **Code decides what is out of date.** If the user wants other dates, the LLM could forget to select the flight agent, and the old flights would stay in the plan.
+- **Code compares prices.** The LLM only says *that* the user wants something cheaper. Code then offers only the cheaper options. If there are none, the plan says so.
+- **Only the exact word "approve" approves.** "I approve of the hotel but not the flight" is a change.
+- **pgvector:** the operator `<=>` is the cosine distance, so `ORDER BY embedding <=> query LIMIT 5` is the same search as in Phase 5b.
+
+### What we saw with the real LLM
+
+On 2026-12-16 we replayed the Paris trip, stopped, and a new program asked for "a cheaper hotel, and no shopping". It used 1 request on `gpt-oss-120b` and 3 on `gpt-oss-20b`.
+
+- The trip continued after the restart, only the hotel agent ran again, and the shopping visit was gone.
+- But the hotel stayed the most expensive one (INR 52,500), and nothing told the user. The LLM knew the wish and still preferred the quiet hotel. Now code makes sure that "cheaper" is cheaper. We asked for the same change again (3 requests), and the plan had a hotel for INR 23,700. Both runs are in `eval/results/phase6_change.txt`. One run each, so this shows that it can work, not how often.
+- The LLM also called the Montmartre View Inn "cheapest", which is wrong. Now code compares such words with the real prices and leaves out a wrong reason.
+
+### Choices we made
+
+- **The output guardrail runs after `final_response`.** The guide has it before. But then nobody would check the last text.
+- **The review text is cleaned too**, because the person reads it before the output guardrail runs.
+- **`final_response` uses no LLM.** A formatted text needs no request, and code cannot invent a price.
+- **No HNSW index.** We compare only the 16 reviews of one hotel. HNSW is for many thousands, and it can miss a result.
+- **A special event loop on Windows.** The Postgres library cannot use the normal one. `run` in `app/memory.py` hides this.
+- **The evaluation has no review.** Without a memory, the plan approves itself.
+
+### Known limits
+
+- Anyone who knows a `thread_id` can read that trip. There is no login. The ids are random and long.
+- Saved trips stay in Postgres until you delete them.
+- The flight agent only sees 3 round trips (cheapest, fastest, longest stay). A change like "only direct flights" works only if one of them is direct.
+- If the LLM writes an old wish in other words, our code thinks it is a new wish and reads the reviews again. That costs one request per hotel.
+- The price check looks for a few words, like "cheapest" and "lowest price". It misses others, like "a bargain". A wrong "cheaper" is only found at the most expensive option.
+- "Cheaper" is checked by code. Other wishes about a choice, like "closer to the centre", still depend on the LLM.
+- If you ask for a cheaper flight and more adults at once, the old price is for fewer people, so the comparison is too strict.
+- Reviews from the web (real mode) are not saved in Postgres, so they use the NumPy search.
+
+### How to run and test it
+
+```powershell
+.venv\Scripts\python -m pytest                  # all normal tests, no Docker needed, 0 requests
+.venv\Scripts\python -m pytest -m postgres      # with the container: restart and pgvector, 0 requests
+
+# The review with the recorded trip, 0 requests. Type "later", and then resume it.
+$env:LLM_REPLAY="replay"
+.venv\Scripts\python -m app.cli "Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families."
+.venv\Scripts\python -m app.cli --resume THE_TRIP_ID
+Remove-Item Env:LLM_REPLAY
+```
+
+The container: `docker stop travel-postgres` and `docker start travel-postgres`. The data is in the volume `travel_pgdata`, so it stays.
+
+### Check your understanding
+
+1. What is saved in Postgres, and when?
+2. What happens to the graph while it waits for the human?
+3. Why must nothing before `interrupt(...)` cost a request?
+
+---
+
+## Phase 7: API and web page
+
+The parts below work with mock data. The real services (SerpApi, Tavily, OpenRouteService) are not tested yet.
+
+### What we built
+
+| File | What it does |
+|---|---|
+| `app/api.py` | The planner as a web API: plan, read, review, continue, health |
+| `ui/streamlit_app.py` | The web page. It only shows things and calls the API |
+| `.streamlit/config.toml` | Only this computer can open the page, and no usage data is sent |
+| `mcp_servers/common.py` | Web calls are tried again at most 2 times after a short failure |
+
+### How the data flows
+
+```
+browser -> Streamlit page -> HTTP -> app/api.py -> app/planner.py -> the graph -> MCP servers
+                                         |                              |
+                                   errors become codes            Postgres keeps the trip
+```
+
+1. The API starts the MCP servers and opens the memory once, when it starts. All requests share them.
+2. `POST /plan` answers when the plan waits for the review. The answer has a `thread_id`.
+3. `POST /plan/{thread_id}/review` approves the plan or asks for a change.
+4. If a service fails, the API answers 503. The page then offers "Try again from where it stopped", which calls `POST /plan/{thread_id}/continue`.
+
+### Key ideas
+
+- **Why an API between the page and the graph?** The page only shows things. You can replace Streamlit without touching an agent, and Phase 10 can run both in their own containers.
+- **Error codes have a meaning:** 400 = your input is wrong, 404 = no such trip, 409 = this trip is busy, 503 = a service failed, try again.
+- **Retry only what can get better.** A 503 is often gone a second later. A 401 (wrong key) stays, and after a 429 (too many requests) asking again at once makes it worse.
+- **The details of an error stay in our log.** The user gets a short message, because an error text can contain addresses of services.
+- **Untrusted text is shown as plain text.** A hidden Markdown picture in a hotel name could send data to a stranger as soon as the page shows it. So the page never uses `st.markdown` for such text, and the API cleans every text it sends.
+
+### Choices we made
+
+- **The API starts with `python -m app.api`**, not with `uvicorn app.api:app`. On Windows, Postgres needs a special event loop.
+- **Coordinates instead of names for travel times.** The map may not know a real hotel by name, and then the whole trip would stop. The search results already have coordinates.
+- **One unknown travel time does not stop a trip.** The plan then shows no time for it.
+- **The chosen hotel and flights are always visible**, because nobody should approve something they have not seen.
+
+### Known limits
+
+- There is no login. Everybody who can reach the API can use your free requests, so it only listens on your own computer (`127.0.0.1`).
+- There are no progress messages. You only see that it is working.
+- If Postgres restarts while the API runs, restart the API too.
+- `busy` only works inside one API program. Two API programs could run the same trip at the same time.
+
+### How to run and test it
+
+```powershell
+.venv\Scripts\python -m pytest                            # 0 requests
+
+# Terminal 1: the API. "replay" uses the recorded Paris trip, 0 requests
+$env:LLM_REPLAY="replay"
+.venv\Scripts\python -m app.api
+
+# Terminal 2: the page. It opens http://127.0.0.1:8501
+.venv\Scripts\streamlit run ui/streamlit_app.py
+```
+
+With the recording, use exactly this request: `Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families.`
+You can approve it, but not change it. Stop both with Ctrl+C. The API can also be tried alone at http://127.0.0.1:8000/docs.
+
+### Check your understanding
+
+1. Why does the page not import the agents directly?
+2. Why do we try again after a 503, but not after a 401?
+3. What could happen if the page showed a hotel name with `st.markdown`?

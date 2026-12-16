@@ -1,0 +1,115 @@
+# Phase 6: the change "a cheaper hotel, and no shopping" on the saved Paris trip, real LLM, mock tools, 2026-12-16.
+# 1 run before and 1 run after the fix. The recorded trip had Hotel Petit Louvre first, INR 52500 per room, total INR 276394.
+
+===== BEFORE: the LLM alone decides =====
+Before: ['Hôtel Petit Louvre', 'Gare du Nord Express Hotel', 'Montmartre View Inn'] waits: True
+  request 1 on openai/gpt-oss-120b: category='travel'
+  request 1 on openai/gpt-oss-20b: trip_constraints=TripConstraints(origin='Delhi', destination='Paris', start_date=None, days=4, adults=2, budget=300000.0, currency='INR', needs=['quiet hotel', 'near the metro', 'good for families']) selected_agents=['hotel_agent'] reasoning='Hotel change only, so only hotel_agent'
+  request 2 on openai/gpt-oss-20b: choices=[Choice(number=1, reason='Best quietness and rating.'), Choice(number=3, reason='Cheapest with good value.'), Choice(number=2, reason='Cheapest but noisy.')]
+  request 3 on openai/gpt-oss-20b: visits=[Visit(day=1, period='morning', attraction=1, note='Best view at sunrise'), Visit(day=1, period='afternoon', attraction=2, note='Climb to the top for panoramic city view'), Visit(day=1, period='evening', attraction=3, note='Stunning Gothic architecture at dusk'), Visit(day=2, period='morning', attraction=4, note='Arrive early to avoid crowds'), Visit(day=2, period='afternoon', attraction=5, note='Impressionist masterpieces'), Visit(day=2, period='evening', attraction=6, note='Modern art and vibrant lights'), Visit(day=3, period='morning', attraction=7, note='Relax in the gardens'), Visit(day=3, period='afternoon', attraction=8, note='Stroll along the Seine')]
+
+Agents run again: ['hotel_agent'] | attempts 1 | refused None | problems []
+Needs: ['quiet hotel', 'near the metro', 'good for families'] | assumptions: ['starting on 2027-01-15']
+[('input_guardrail', 'llm', 0), ('supervisor', 'llm', 0), ('hotel_agent', 'llm', 0), ('itinerary_agent', 'llm', 0)]
+Trip: 4 days in Paris, from 2027-01-15
+You did not say, so I assumed: starting on 2027-01-15
+
+Flights:
+  INR 152600 there and back (shortest flights). No stops and shortest total flight time
+    outbound EuroJet Star EJ 601, 2027-01-15 01:30 -> 2027-01-15 06:40
+    return   EuroJet Star EJ 602, 2027-01-18 10:30 -> 2027-01-18 23:20
+  INR 123400 there and back (lowest price). Lowest total price
+    outbound Gulf Wings GW 620, 2027-01-15 04:00 -> 2027-01-15 13:30
+    return   Gulf Wings GW 621, 2027-01-18 15:30 -> 2027-01-19 08:10
+  INR 157400 there and back (most time at the destination). No stops with longest stay at destination
+    outbound EuroJet Star EJ 601, 2027-01-15 01:30 -> 2027-01-15 06:40
+    return   EuroJet Star EJ 606, 2027-01-18 21:00 -> 2027-01-19 09:50
+
+Hotels:
+  Hôtel Petit Louvre, rating 4.5, INR 52500 per room. Best quietness and rating.
+    Based on guest reviews PL03, PL07, PL06, PL02, PL04
+  Gare du Nord Express Hotel, rating 3.5, INR 23700 per room. Cheapest with good value.
+    Based on guest reviews PG03, PG16, PG10, PG08, PG01
+  Montmartre View Inn, rating 4.0, INR 32400 per room. Cheapest but noisy.
+    Based on guest reviews PM11, PM16, PM05, PM06
+
+Weather: {'type': 'climate_average', 'city': 'Paris', 'month': 1, 'temp_max_c': 7.2, 'temp_min_c': 1.5, 'rainy_days': 12.8}
+
+Budget (first flight and first hotel, 1 room(s)):
+  flights: INR 152,600
+  hotel: INR 52,500
+  daily costs: INR 71,294
+    (daily costs: 90 EUR per adult per day, rough estimate, not real data)
+  Total: INR 276,394
+  Within your budget of INR 300,000
+
+Day by day:
+  Day 1 (2027-01-15)
+    09:30-12:00 Eiffel Tower, 9 min to get there. Best view at sunrise
+    14:00-17:00 Arc de Triomphe, 4 min to get there. Climb to the top for panoramic city view
+    18:30-21:00 Notre-Dame de Paris, 12 min to get there. Stunning Gothic architecture at dusk
+  Day 2 (2027-01-16)
+    09:30-12:00 Louvre Museum, 1 min to get there. Arrive early to avoid crowds
+    14:00-17:00 Musée d'Orsay, 2 min to get there. Impressionist masterpieces
+    18:30-21:00 Centre Pompidou, 5 min to get there. Modern art and vibrant lights
+  Day 3 (2027-01-17)
+    09:30-12:00 Jardin du Luxembourg, 5 min to get there. Relax in the gardens
+    14:00-17:00 Jardin des Tuileries, 5 min to get there. Stroll along the Seine
+  Day 4 (2027-01-18)
+    Free, or travelling
+
+REQUESTS USED: {'openai/gpt-oss-120b': 1, 'openai/gpt-oss-20b': 3}
+
+===== AFTER: code offers only cheaper hotels =====
+Before: ['Hôtel Petit Louvre', 'Gare du Nord Express Hotel', 'Montmartre View Inn'] waits: True
+  request 1 on openai/gpt-oss-20b: trip_constraints=TripConstraints(origin='Delhi', destination='Paris', start_date=None, days=4, adults=2, budget=300000.0, currency='INR', needs=['quiet hotel', 'near the metro', 'good for families']) selected_agents=['hotel_agent'] reasoning='User requested a cheaper hotel, so only hotel_agent needs to re-evaluate.' cheaper=['hotel_agent']
+  request 2 on openai/gpt-oss-20b: choices=[Choice(number=2, reason='Cheaper, near metro, decent rating')]
+  request 3 on openai/gpt-oss-20b: visits=[Visit(day=1, period='morning', attraction=1, note='Book tickets online to skip the line.'), Visit(day=1, period='afternoon', attraction=2, note='Enjoy the view from the top of the Arc.'), Visit(day=1, period='evening', attraction=4, note='Explore the Louvre after the crowds thin.'), Visit(day=2, period='morning', attraction=5, note='See Impressionist masterpieces early.'), Visit(day=2, period='afternoon', attraction=6, note='Modern art at Pompidou is a must-see.'), Visit(day=2, period='evening', attraction=7, note='Stroll through Luxembourg Gardens at sunset.'), Visit(day=3, period='morning', attraction=8, note='Tuileries Gardens are perfect for a morning walk.'), Visit(day=3, period='afternoon', attraction=3, note='Visit Notre-Dame before the evening service.')]
+
+Agents run again: ['hotel_agent'] | attempts 1 | refused None | problems []
+Needs: ['quiet hotel', 'near the metro', 'good for families'] | assumptions: ['starting on 2027-01-15']
+[('input_guardrail', 'cache', 0), ('supervisor', 'llm', 0), ('hotel_agent', 'llm', 0), ('itinerary_agent', 'llm', 0)]
+Trip: 4 days in Paris, from 2027-01-15
+You did not say, so I assumed: starting on 2027-01-15
+
+Flights:
+  INR 152600 there and back (shortest flights). No stops and shortest total flight time
+    outbound EuroJet Star EJ 601, 2027-01-15 01:30 -> 2027-01-15 06:40
+    return   EuroJet Star EJ 602, 2027-01-18 10:30 -> 2027-01-18 23:20
+  INR 123400 there and back (lowest price). Lowest total price
+    outbound Gulf Wings GW 620, 2027-01-15 04:00 -> 2027-01-15 13:30
+    return   Gulf Wings GW 621, 2027-01-18 15:30 -> 2027-01-19 08:10
+  INR 157400 there and back (most time at the destination). No stops with longest stay at destination
+    outbound EuroJet Star EJ 601, 2027-01-15 01:30 -> 2027-01-15 06:40
+    return   EuroJet Star EJ 606, 2027-01-18 21:00 -> 2027-01-19 09:50
+
+Hotels:
+  Gare du Nord Express Hotel, rating 3.5, INR 23700 per room. Cheaper, near metro, decent rating
+    Based on guest reviews PG03, PG16, PG10, PG08, PG01
+
+Weather: {'type': 'climate_average', 'city': 'Paris', 'month': 1, 'temp_max_c': 7.2, 'temp_min_c': 1.5, 'rainy_days': 12.8}
+
+Budget (first flight and first hotel, 1 room(s)):
+  flights: INR 152,600
+  hotel: INR 23,700
+  daily costs: INR 71,294
+    (daily costs: 90 EUR per adult per day, rough estimate, not real data)
+  Total: INR 247,594
+  Within your budget of INR 300,000
+
+Day by day:
+  Day 1 (2027-01-15)
+    09:30-12:00 Eiffel Tower, 13 min to get there. Book tickets online to skip the line.
+    14:00-17:00 Arc de Triomphe, 4 min to get there. Enjoy the view from the top of the Arc.
+    18:30-21:00 Louvre Museum, 9 min to get there. Explore the Louvre after the crowds thin.
+  Day 2 (2027-01-16)
+    09:30-12:00 Musée d'Orsay, 8 min to get there. See Impressionist masterpieces early.
+    14:00-17:00 Centre Pompidou, 5 min to get there. Modern art at Pompidou is a must-see.
+    18:30-21:00 Jardin du Luxembourg, 5 min to get there. Stroll through Luxembourg Gardens at sunset.
+  Day 3 (2027-01-17)
+    09:30-12:00 Jardin des Tuileries, 7 min to get there. Tuileries Gardens are perfect for a morning walk.
+    14:00-17:00 Notre-Dame de Paris, 5 min to get there.
+  Day 4 (2027-01-18)
+    Free, or travelling
+
+REQUESTS USED: {'openai/gpt-oss-20b': 3}

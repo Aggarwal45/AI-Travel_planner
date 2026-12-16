@@ -3,6 +3,7 @@
 # Real mode uses OpenStreetMap services. Only travel_time needs a key.
 
 import math
+import re
 
 from mcp.server.fastmcp import FastMCP
 
@@ -46,6 +47,10 @@ def geocode_mock(place):
 
 
 def find_place(place):
+    """place is a name, or coordinates as "latitude,longitude"."""
+    if re.fullmatch(r"-?[\d.]+,-?[\d.]+", place):
+        latitude, longitude = place.split(",")
+        return {"name": place, "latitude": float(latitude), "longitude": float(longitude)}
     return geocode_mock(place) if config.MOCK_MODE else geocode_real(place)
 
 
@@ -63,7 +68,8 @@ def ask_overpass(query):
     """Send a query to Overpass, and try the backup server if the first one fails."""
     options = {"data": {"data": query}, "headers": {"User-Agent": USER_AGENT}}
     try:
-        return fetch_json("POST", OVERPASS_URL, **options)
+        # No retries here: the second server is our retry, and it is faster.
+        return fetch_json("POST", OVERPASS_URL, retries=0, **options)
     except RuntimeError:
         return fetch_json("POST", OVERPASS_BACKUP_URL, **options)
 
@@ -133,7 +139,8 @@ def find_attractions(city: str, category: str) -> dict:
 
 @mcp.tool()
 def travel_time(place_a: str, place_b: str, mode: str = "driving") -> dict:
-    """Travel time between two places. mode is driving or walking."""
+    """Travel time between two places. mode is driving or walking.
+    A place is a name, or better its coordinates as "latitude,longitude"."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of: {', '.join(MODES)}")
 
