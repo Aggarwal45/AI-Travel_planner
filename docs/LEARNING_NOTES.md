@@ -929,7 +929,7 @@ We called each service alone, without any LLM: 3 SerpApi searches, 1 Tavily sear
 
 ### All external servers we use
 
-With `MOCK_MODE=true`, the app only contacts Groq (and not even Groq with `LLM_REPLAY=replay`).
+With `MOCK_MODE=true`, the app only contacts Groq (not with `LLM_REPLAY=replay`) and, since Phase 8, Langfuse if its keys are in `.env`.
 
 | Server | What for | What it receives | Key |
 |---|---|---|---|
@@ -943,10 +943,11 @@ With `MOCK_MODE=true`, the app only contacts Groq (and not even Groq with `LLM_R
 | `maps.mail.ru` | The same, last choice: a mirror run by the company behind Mail.ru, in Russia | Coordinates of the city | no |
 | `api.open-meteo.com`, `archive-api.open-meteo.com` | Forecast, and the weather of past years | Coordinates and dates | no |
 | `api.frankfurter.dev` | Exchange rates | Two currency codes | no |
+| `cloud.langfuse.com` | Traces (Phase 8) | Every step of a trip, also the user's request. Keys, email addresses, phone and passport numbers are removed first | yes |
 
 The review search also downloads its embedding model once, into `.models`. After that it runs on our computer.
 
-Every server sees our internet address. Only Groq gets the user's own words, so a user should not write personal data into a request.
+Every server sees our internet address. Only Groq and Langfuse get the user's own words, so a user should not write personal data into a request.
 
 ### How to run and test it
 
@@ -969,3 +970,82 @@ You can approve it, but not change it. Stop both with Ctrl+C. The API can also b
 1. Why does the page not import the agents directly?
 2. Why do we try again after a 503, but not after a 401?
 3. What could happen if the page showed a hotel name with `st.markdown`?
+
+---
+
+## Phase 8: Tracing and cost tracking
+
+Built and tested with a fake LLM. The comparison of cost before and after is **not measured yet**: it waits until the Phase 9 batches are finished, because both need the same free requests.
+
+### What we built
+
+| File | What it does |
+|---|---|
+| `app/tracing.py` | Sends every step of a trip to Langfuse, without private data |
+| `app/tracking.py` | Prices, and the cost table per agent |
+| `app/llm.py` | Now also writes the tokens and the cost of every call into `llm_calls` |
+| `mcp_servers/tool_cache.py` | Saves the answers of real web services for some hours or days |
+
+### How the data flows
+
+```
+graph step -> LangChain callback -> Langfuse client -> clean_spans -> langfuse.com   (in the background)
+LLM answer -> tokens -> cost_usd -> llm_calls in the state -> table, API, web page
+tool -> saved answer fresh enough? yes: use it.  no: ask the service and save the answer
+```
+
+### Key ideas
+
+- **Tracing is a flight recorder.** If a plan is wrong, you open the trip and see what every agent got and answered. One mock trip with its approval has 70 steps: 8 LLM calls, 26 tool calls, the rest are graph steps.
+- **A callback** is a function that LangChain calls when something starts or ends. So no agent had to change.
+- **A session** groups the first plan and all its changes. It is the trip id.
+- **Tokens** are the pieces of text an LLM reads and writes. Providers charge for input and output separately.
+- **We clean a trace at the last moment, just before it is sent.** Then everything is plain text, and nothing can hide inside an object.
+- **A cache needs an expiry time.** A street stays where it is, so a travel time is good for 30 days. A flight price is good for 6 hours.
+- **Never save a failure.** Some services say "200 OK" and report the problem inside the answer. A saved failure would stay wrong for 30 days.
+
+### Choices we made
+
+- **Langfuse in the cloud, not in Docker.** Their own server needs several containers. The free plan has 50,000 units a month, and one trip uses about 70.
+- **Tracing must never stop a trip.** We tested it with wrong keys and with an unreachable server: the trip still finished.
+- **Cost is the list price.** We pay nothing on the free plan. Prices per million tokens, from Groq's website on 2026-12-16: 120b $0.33 in and $0.71 out, 20b $0.17 in and $0.36 out.
+- **An unknown price is shown as "unknown", not as 0.**
+- **Measurements switch both caches and tracing off.** Otherwise we would measure saved answers.
+
+### What we measured (no LLM)
+
+One call each, so these times are only examples: the climate of Paris took 4.8 s the first time and 0.05 s from the saved answer. An exchange rate took 1.6 s and 0.02 s.
+
+### Known limits
+
+- **Personal names in a request are not removed before tracing.** The trace contains the user's request, and Langfuse stores it. We only remove keys, email addresses, phone and passport numbers, because they have a fixed form. A name has none, so a simple rule cannot find it. Do not write names into a request.
+- The trip id is in the trace, and who knows the id can open the trip. Do not share traces.
+- Langfuse shows the tokens, but no cost: it does not know the prices of our two models. Our own table has the cost.
+- When Groq fails with `json_validate_failed`, it reports no tokens. After a retry, our number is a bit too low.
+- A saved flight price can be up to 6 hours old.
+- Old saved answers stay on disk until the same question comes again. You can delete `.tool_cache` at any time.
+
+### Where to see a trace
+
+Open [cloud.langfuse.com](https://cloud.langfuse.com), choose the project, then **Tracing**. Every run is called "travel planner". **Sessions** shows the plan and its changes together. Mock trips are in the environment `mock`, real ones in `real`.
+
+The first trace arrived on 2026-12-16: a mock trip with 70 steps and a made-up LLM, so its tokens are invented. We read it back and found no email address and no phone number. We also found a bug: the trip id looked like a phone number, so it was removed. Reading the real result showed something that no test had checked.
+
+### How to run and test it
+
+```powershell
+.venv\Scripts\python -m pytest                            # 0 requests, sends no trace
+
+# The recorded Paris trip, 0 requests. It sends a trace if the Langfuse keys are right.
+$env:LLM_REPLAY="replay"
+.venv\Scripts\python -m app.graph "Plan 4 days in Paris for 2 adults from Delhi, budget 300000 INR. We want a quiet hotel near the metro that is good for families."
+```
+
+With a recording, the table shows 0 tokens, because no LLM was asked. Set `TRACING=false` in `.env` to send nothing.
+
+### Check your understanding
+
+1. Why do we clean the trace just before it is sent, and not in every agent?
+2. Why must measurements switch the caches off?
+3. Why is it wrong to save the answer `{"remark": "Query timed out"}`?
+4. The agents' seconds add up to more than the time you waited. Why?

@@ -11,6 +11,9 @@ os.environ["MOCK_MODE"] = "true"
 # Without this, fake replies from the tests could be saved in the real LLM cache.
 os.environ["LLM_CACHE"] = "false"
 os.environ["LLM_REPLAY"] = "off"
+# Tests must not read saved answers of real services, and never send a trace to Langfuse.
+os.environ["TOOL_CACHE"] = "false"
+os.environ["TRACING"] = "false"
 # No database either: a normal test must work without Docker and never touch saved trips.
 # Tests marked "postgres" use the address from .env, which is read here first.
 REAL_DATABASE_URL = os.getenv("DATABASE_URL") or dotenv_values(Path(__file__).parent.parent / ".env").get("DATABASE_URL", "")

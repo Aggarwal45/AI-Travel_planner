@@ -6,10 +6,12 @@ import time
 from functools import cache
 
 from langchain.chat_models import init_chat_model
+from langchain_core.callbacks import get_usage_metadata_callback
 
 from app import config
 from app.llm_cache import load_reply, save_reply
 from app.llm_replay import next_reply, record_reply
+from app.tracking import cost_usd
 
 
 # @cache: the first call builds the model, later calls get the same one back.
@@ -79,6 +81,15 @@ async def send_with_retry(agent, model, schema, messages):
             retries += 1
 
 
+def describe_call(agent, model, source, seconds=0, retries=0, input_tokens=0, output_tokens=0):
+    """One entry of llm_calls. Only source "llm" was a real request."""
+    return {
+        "agent": agent, "model": model, "source": source, "seconds": seconds, "retries": retries,
+        "input_tokens": input_tokens, "output_tokens": output_tokens,
+        "cost_usd": cost_usd(model, input_tokens, output_tokens),
+    }
+
+
 async def ask_llm(agent, schema, messages):
     """Get an answer in the shape of schema. Returns (answer, llm_call).
 
@@ -88,17 +99,24 @@ async def ask_llm(agent, schema, messages):
 
     if config.LLM_REPLAY == "replay":
         answer, model = next_reply(agent, schema)
-        return answer, {"agent": agent, "model": model, "seconds": 0, "source": "recording", "retries": 0}
+        return answer, describe_call(agent, model, "recording")
 
     answer = load_reply(model, schema, messages) if config.LLM_CACHE else None
     if answer:
-        seconds, source, retries = 0, "cache", 0
+        llm_call = describe_call(agent, model, "cache")
     else:
-        answer, seconds, retries = await send_with_retry(agent, model, schema, messages)
-        source = "llm"
+        # LangChain adds up the tokens of every answer inside this block. A request that fails
+        # with json_validate_failed reports no tokens, so after a retry the number is too low.
+        with get_usage_metadata_callback() as usage:
+            answer, seconds, retries = await send_with_retry(agent, model, schema, messages)
+        used = usage.usage_metadata.values()  # One entry per model.
+        llm_call = describe_call(
+            agent, model, "llm", seconds, retries,
+            sum(entry["input_tokens"] for entry in used), sum(entry["output_tokens"] for entry in used),
+        )
         if config.LLM_CACHE:
             save_reply(model, schema, messages, answer)
 
     if config.LLM_REPLAY == "record":
         record_reply(agent, model, answer)
-    return answer, {"agent": agent, "model": model, "seconds": seconds, "source": source, "retries": retries}
+    return answer, llm_call

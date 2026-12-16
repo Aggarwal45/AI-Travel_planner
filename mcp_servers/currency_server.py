@@ -7,6 +7,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app import config
 from mcp_servers.common import fetch_json, find_by_name, load_mock
+from mcp_servers.tool_cache import ask_once
 
 mcp = FastMCP("currency", log_level="WARNING")
 
@@ -21,7 +22,8 @@ def find_rate(from_currency, to_currency):
         to_value = find_by_name(data["value_in_inr"], to_currency)
         return from_value / to_value, data["date"]
 
-    data = fetch_json("GET", f"https://api.frankfurter.dev/v2/rate/{from_currency}/{to_currency}")
+    url = f"https://api.frankfurter.dev/v2/rate/{from_currency}/{to_currency}"
+    data = ask_once("rates", url, lambda: fetch_json("GET", url))
     return data["rate"], data["date"]
 
 

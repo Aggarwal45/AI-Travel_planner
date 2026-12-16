@@ -1,6 +1,6 @@
 # Small helpers shared by all MCP servers: read mock data, call a web API,
 # and find a place on the map. Keeping them here avoids copying the same code
-# five times, and gives Phase 8 one place to add caching.
+# five times.
 
 import json
 import time
@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from app import config
+from mcp_servers.tool_cache import ask_once
 
 MOCK_FOLDER = Path(__file__).parent / "mock_data"
 
@@ -63,13 +64,15 @@ def fetch_json(method, url, retries=2, timeout=30, **options):
 
 def geocode_real(place):
     """Find the coordinates of a place with Nominatim (OpenStreetMap)."""
-    time.sleep(1)  # Nominatim allows at most 1 request per second.
-    results = fetch_json(
-        "GET",
-        "https://nominatim.openstreetmap.org/search",
-        params={"q": place, "format": "jsonv2", "limit": 1, "accept-language": "en"},
-        headers={"User-Agent": USER_AGENT},
-    )
+    question = {"q": place, "format": "jsonv2", "limit": 1, "accept-language": "en"}
+
+    def ask():
+        time.sleep(1)  # Nominatim allows at most 1 request per second.
+        return fetch_json(
+            "GET", "https://nominatim.openstreetmap.org/search", params=question, headers={"User-Agent": USER_AGENT}
+        )
+
+    results = ask_once("places", question, ask)
     if not results:
         raise ValueError(f"Place not found: {place}")
     return {

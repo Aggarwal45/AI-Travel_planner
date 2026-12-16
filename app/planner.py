@@ -8,6 +8,7 @@ from langgraph.types import Command
 
 from app import config
 from app.llm_replay import start_trip
+from app.tracing import trace_settings
 
 
 class TripNotFound(ValueError):
@@ -16,6 +17,11 @@ class TripNotFound(ValueError):
 
 def settings(thread_id):
     return {"configurable": {"thread_id": thread_id}}
+
+
+def run_settings(thread_id):
+    """For running the graph. Reading a state needs no trace."""
+    return {**settings(thread_id), **trace_settings(thread_id)}
 
 
 async def status(graph, thread_id):
@@ -39,7 +45,7 @@ def new_thread_id():
 async def start(graph, user_query, thread_id):
     """Plan a trip until the graph waits for the user, or is finished."""
     start_trip(user_query)
-    await graph.ainvoke({"user_query": user_query}, settings(thread_id))
+    await graph.ainvoke({"user_query": user_query}, run_settings(thread_id))
     return await status(graph, thread_id)
 
 
@@ -57,7 +63,8 @@ async def answer_review(graph, thread_id, action, feedback=""):
         raise ValueError("A recording has no answer to a change. You can only approve this plan.")
 
     # Command(resume=...) becomes the return value of interrupt() in app/human_review.py.
-    await graph.ainvoke(Command(resume={"action": action, "feedback": feedback.strip()}), settings(thread_id))
+    answer = {"action": action, "feedback": feedback.strip()}
+    await graph.ainvoke(Command(resume=answer), run_settings(thread_id))
     return await status(graph, thread_id)
 
 
@@ -66,5 +73,5 @@ async def carry_on(graph, thread_id):
     now = await status(graph, thread_id)
     if now["finished"] or now["review"]:
         return now
-    await graph.ainvoke(None, settings(thread_id))  # None = no new input, use the saved state.
+    await graph.ainvoke(None, run_settings(thread_id))  # None = no new input, use the saved state.
     return await status(graph, thread_id)

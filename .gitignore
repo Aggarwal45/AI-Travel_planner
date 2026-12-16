@@ -13,6 +13,9 @@ __pycache__/
 # Saved LLM replies, only for development
 .llm_cache/
 
+# Saved answers of the real web services
+.tool_cache/
+
 # The downloaded embedding model and the saved review vectors. Both are made again when missing.
 .models/
 .index/

@@ -29,6 +29,7 @@ from app.safety.output_guardrail import output_guardrail
 from app.safety.validator import validator
 from app.state import TravelState
 from app.summary import render_run_info
+from app.tracing import send_traces, trace_settings
 
 SERVERS_NEEDED = ["flights", "hotels", "weather", "currency", "maps"]
 
@@ -131,10 +132,11 @@ def build_graph(tools, memory=None):
     return builder.compile(checkpointer=memory)
 
 
-async def plan_trip(tools, user_query):
-    """Run the whole graph once, without a review, and return the final state."""
+async def plan_trip(tools, user_query, settings=None):
+    """Run the whole graph once, without a review, and return the final state.
+    settings = e.g. where to send the trace. Tests and measurements give none."""
     start_trip(user_query)
-    state = await build_graph(tools).ainvoke({"user_query": user_query})
+    state = await build_graph(tools).ainvoke({"user_query": user_query}, settings)
     finish_trip()
     return state
 
@@ -147,10 +149,12 @@ async def main(user_query):
 
         started = time.perf_counter()
         try:
-            state = await plan_trip(tools, user_query)
+            state = await plan_trip(tools, user_query, trace_settings())
         except (ValueError, RuntimeError, ToolException) as error:
             print(f"Sorry, I could not plan this trip. {error}")
             return
+        finally:
+            send_traces()
         print(f"Planning: {time.perf_counter() - started:.1f}s")
         print(f"\n{state['final_text']}\n\n{render_run_info(state)}")
 

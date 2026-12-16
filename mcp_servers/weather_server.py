@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app import config
 from mcp_servers.common import fetch_json, find_by_name, geocode_real, load_mock
+from mcp_servers.tool_cache import ask_once
 
 mcp = FastMCP("weather", log_level="WARNING")
 
@@ -28,14 +29,17 @@ def average(values):
 def get_forecast_real(city, date):
     # We do not use Open-Meteo's own city search: it turns "Goa" into Genoa, Italy.
     place = geocode_real(city)
-    data = fetch_json("GET", "https://api.open-meteo.com/v1/forecast", params={
+    question = {
         "latitude": place["latitude"],
         "longitude": place["longitude"],
         "daily": DAILY_VALUES,
         "timezone": "auto",
         "start_date": date,
         "end_date": date,
-    })
+    }
+    data = ask_once("forecast", question, lambda: fetch_json(
+        "GET", "https://api.open-meteo.com/v1/forecast", params=question
+    ))
     daily = data["daily"]
     return {
         "temp_max_c": daily["temperature_2m_max"][0],
@@ -47,14 +51,17 @@ def get_forecast_real(city, date):
 def get_climate_real(city, month):
     place = geocode_real(city)
     last_full_year = config.today().year - 1
-    data = fetch_json("GET", "https://archive-api.open-meteo.com/v1/archive", params={
+    question = {
         "latitude": place["latitude"],
         "longitude": place["longitude"],
         "daily": DAILY_VALUES,
         "timezone": "auto",
         "start_date": f"{last_full_year - YEARS_IN_AVERAGE + 1}-01-01",
         "end_date": f"{last_full_year}-12-31",
-    })
+    }
+    data = ask_once("climate", question, lambda: fetch_json(
+        "GET", "https://archive-api.open-meteo.com/v1/archive", params=question
+    ))
     daily = data["daily"]
 
     # Keep only the days in the month we want. "2025-03-14"[5:7] is "03".

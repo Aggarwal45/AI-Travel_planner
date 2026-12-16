@@ -7,10 +7,12 @@ import re
 import sys
 from functools import cache
 
+import httpx
 from mcp.server.fastmcp import FastMCP
 
 from app import config
 from mcp_servers.common import USER_AGENT, fetch_json, find_by_name, geocode_real, load_mock
+from mcp_servers.tool_cache import ask_once, is_complete
 
 mcp = FastMCP("maps", log_level="WARNING")
 
@@ -77,9 +79,13 @@ def ask_overpass(query):
         try:
             # No retries here: the next server is our retry. All three together must stay
             # below the limit for one tool, TOOL_TIMEOUT_SECONDS in app/agents/common.py.
-            return fetch_json(
+            answer = fetch_json(
                 "POST", url, retries=0, timeout=40, data={"data": query}, headers={"User-Agent": USER_AGENT}
             )
+            if is_complete(answer):
+                return answer
+            # Too slow: Overpass then sends only a part of the places, or none.
+            raise RuntimeError(f"{httpx.URL(url).host} stopped before the answer was complete")
         except RuntimeError as error:
             # Not print(): MCP uses the normal output.
             print(f"Map server failed: {error}", file=sys.stderr)
@@ -102,7 +108,8 @@ def places_near(city):
     # Small places are stored as points (node), big ones as outlines (way): nw = both.
     parts = [f'nw["{key}"="{value}"]["name"]["wikidata"]{near};' for key, value in CATEGORIES.values()]
     query = f"[out:json][timeout:35];({''.join(parts)});out center tags;"
-    found = sorted(ask_overpass(query)["elements"], key=fame, reverse=True)
+    answer = ask_once("places", query, lambda: ask_overpass(query))
+    found = sorted(answer["elements"], key=fame, reverse=True)
 
     places = {}
     for category, (key, value) in CATEGORIES.items():
@@ -123,16 +130,15 @@ def travel_time_real(start, end, mode):
     if not config.ORS_API_KEY:
         raise ValueError("ORS_API_KEY is missing. Add it to .env or use MOCK_MODE=true.")
 
-    data = fetch_json(
-        "GET",
-        f"{config.ORS_BASE_URL}/v2/directions/{MODES[mode]}",
-        headers={"Authorization": config.ORS_API_KEY},
-        params={
-            # This API wants longitude first, the opposite of most others.
-            "start": f"{start['longitude']},{start['latitude']}",
-            "end": f"{end['longitude']},{end['latitude']}",
-        },
-    )
+    url = f"{config.ORS_BASE_URL}/v2/directions/{MODES[mode]}"
+    question = {
+        # This API wants longitude first, the opposite of most others.
+        "start": f"{start['longitude']},{start['latitude']}",
+        "end": f"{end['longitude']},{end['latitude']}",
+    }
+    data = ask_once("travel_time", [url, question], lambda: fetch_json(
+        "GET", url, headers={"Authorization": config.ORS_API_KEY}, params=question
+    ))
     summary = data["features"][0]["properties"]["summary"]
     # .get because the API may leave these out when the distance is zero.
     return summary.get("distance", 0) / 1000, summary.get("duration", 0) / 60

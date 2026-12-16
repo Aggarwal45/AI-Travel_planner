@@ -59,6 +59,9 @@ DEFAULT_ORIGIN = os.getenv("DEFAULT_ORIGIN", "Delhi")
 # Values in .env are always text, so we turn "true" into a real True.
 MOCK_MODE = os.getenv("MOCK_MODE", "true").strip().lower() == "true"
 
+# true = keep the answers of real web services for a while (mcp_servers/tool_cache.py).
+TOOL_CACHE = os.getenv("TOOL_CACHE", "true").strip().lower() == "true"
+
 # Only for the evaluation, e.g. 2026-12-16. Prompts contain today's date, so without this
 # the same test case would be a different question every day. Empty = the real date.
 FIXED_TODAY = os.getenv("FIXED_TODAY", "")
@@ -78,5 +81,10 @@ ORS_API_KEY = os.getenv("ORS_API_KEY", "")
 ORS_BASE_URL = os.getenv("ORS_BASE_URL", "https://api.heigit.org/openrouteservice")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
-LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "")
+LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
+# Traces need both keys. Set TRACING=false in .env to switch them off without removing the keys.
+TRACING = (
+    os.getenv("TRACING", "true").strip().lower() == "true"
+    and bool(LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY)
+)
 AVIATIONSTACK_API_KEY = os.getenv("AVIATIONSTACK_API_KEY", "")

@@ -17,6 +17,8 @@ from app.graph import SERVERS_NEEDED, build_graph
 from app.mcp_client import open_tools
 from app.memory import open_memory, run
 from app.safety.output_guardrail import clean_data
+from app.tracing import send_traces
+from app.tracking import add_up
 
 log = logging.getLogger("uvicorn.error")
 
@@ -30,6 +32,7 @@ async def lifespan(app):
     async with open_memory() as memory, open_tools(SERVERS_NEEDED) as tools:
         app.state.graph = build_graph(tools, memory)
         yield
+        send_traces()
 
 
 app = FastAPI(title="Safe Multi-Agent Travel Planner", lifespan=lifespan)
@@ -55,6 +58,7 @@ def status_of(trip):
 def view(trip):
     """What the outside world may see of a trip. Not the whole state: that also holds raw data."""
     state, review = trip["state"], trip["review"]
+    used = add_up(state.get("llm_calls", []))
     has_plan = status_of(trip) in ("waiting_for_review", "finished")
     shown = clean_data({
         "status": status_of(trip),
@@ -68,7 +72,9 @@ def view(trip):
         "problems": [problem["message"] for problem in state.get("plan_problems", [])],
         "security_flags": state.get("security_flags", []),
         "wanted_changes": state.get("wanted_changes", []),
-        "llm_requests": sum(1 + call["retries"] for call in state.get("llm_calls", []) if call["source"] == "llm"),
+        "llm_requests": used["requests"],
+        "llm_tokens": used["input_tokens"] + used["output_tokens"],
+        "llm_cost_usd": used["cost_usd"],
     })
     # Not cleaned: a random id can look like a phone number.
     return {"thread_id": trip["thread_id"], **shown}

@@ -59,6 +59,9 @@ def show_plan(trip):
             st.text("Free, or travelling")
     with st.expander("Flights, hotels and all details", expanded=not trip["itinerary"]):
         st.text(trip["text"])
+    if trip["llm_requests"]:
+        cost = "unknown" if trip["llm_cost_usd"] is None else f"{trip['llm_cost_usd']:.4f} US dollars"
+        st.caption(f"AI use: {trip['llm_requests']} requests, {trip['llm_tokens']:,} tokens, list price: {cost}")
     if trip["security_flags"]:
         with st.expander(f"Security: {len(trip['security_flags'])} suspicious thing(s) found and kept out"):
             for flag in trip["security_flags"]:

@@ -1,5 +1,5 @@
 # Every measurement script calls start_measurement() first.
-# It switches the LLM cache and replay off and returns the header for the results file, so we
+# It switches the caches, replay and tracing off and returns the header for the results file, so we
 # can always see later how a result was made.
 
 from datetime import date
@@ -12,11 +12,15 @@ def start_measurement(agents):
     # Saved replies would make timings look faster and hide how answers vary.
     config.LLM_CACHE = False
     config.LLM_REPLAY = "off"
+    config.TOOL_CACHE = False
+    config.TRACING = False  # Sending traces takes time too.
 
     lines = [
         f"Date: {date.today()}",
         f"LLM cache: {'on' if config.LLM_CACHE else 'off'}",
         f"LLM replay: {config.LLM_REPLAY}",
+        f"Tool cache: {'on' if config.TOOL_CACHE else 'off'}",
+        f"Tracing: {'on' if config.TRACING else 'off'}",
         f"Mock data: {'on' if config.MOCK_MODE else 'off'}",
     ]
     # Compare two setups only if every agent has the same model in both.

@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 from app import config
 from mcp_servers import pgvector_store, retrieval
 from mcp_servers.common import fetch_json, find_by_name, load_mock
+from mcp_servers.tool_cache import ask_once
 
 mcp = FastMCP("hotels", log_level="WARNING")
 
@@ -39,14 +40,16 @@ def search_hotels_real(city, checkin, checkout):
     if not config.SERPAPI_API_KEY:
         raise ValueError("SERPAPI_API_KEY is missing. Add it to .env or use MOCK_MODE=true.")
 
-    data = fetch_json("GET", "https://serpapi.com/search", params={
+    question = {
         "engine": "google_hotels",
         "q": f"hotels in {city}",
         "check_in_date": checkin,
         "check_out_date": checkout,
         "currency": "INR",
-        "api_key": config.SERPAPI_API_KEY,
-    })
+    }
+    data = ask_once("hotels", question, lambda: fetch_json(
+        "GET", "https://serpapi.com/search", params={**question, "api_key": config.SERPAPI_API_KEY}
+    ))
 
     hotels = []
     for hotel in data.get("properties", []):
@@ -90,12 +93,13 @@ def get_reviews_real(hotel_name, city):
     if not config.TAVILY_API_KEY:
         raise ValueError("TAVILY_API_KEY is missing. Add it to .env or use MOCK_MODE=true.")
 
-    data = fetch_json(
+    question = {"query": f"{hotel_name} {city} guest reviews", "max_results": 10}
+    data = ask_once("reviews", question, lambda: fetch_json(
         "POST",
         "https://api.tavily.com/search",
         headers={"Authorization": f"Bearer {config.TAVILY_API_KEY}"},
-        json={"query": f"{hotel_name} {city} guest reviews", "max_results": 10},
-    )
+        json=question,
+    ))
     return [
         {"id": f"web{number}", "text": result["content"]}
         for number, result in enumerate(data["results"], start=1)

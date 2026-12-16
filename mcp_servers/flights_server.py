@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app import config
 from mcp_servers.common import fetch_json, load_mock
+from mcp_servers.tool_cache import ask_once
 
 # WARNING keeps the terminal quiet. INFO would print a line for every call.
 mcp = FastMCP("flights", log_level="WARNING")
@@ -61,7 +62,7 @@ def search_real(origin, destination, date, adults):
     if not config.SERPAPI_API_KEY:
         raise ValueError("SERPAPI_API_KEY is missing. Add it to .env or use MOCK_MODE=true.")
 
-    data = fetch_json("GET", "https://serpapi.com/search", params={
+    question = {
         "engine": "google_flights",
         "departure_id": airport_code(origin),
         "arrival_id": airport_code(destination),
@@ -69,8 +70,10 @@ def search_real(origin, destination, date, adults):
         "type": 2,  # 2 = one way
         "adults": adults,
         "currency": "INR",
-        "api_key": config.SERPAPI_API_KEY,
-    })
+    }
+    data = ask_once("flights", question, lambda: fetch_json(
+        "GET", "https://serpapi.com/search", params={**question, "api_key": config.SERPAPI_API_KEY}
+    ))
 
     flights = []
     for option in data.get("best_flights", []) + data.get("other_flights", []):

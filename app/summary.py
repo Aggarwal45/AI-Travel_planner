@@ -1,6 +1,7 @@
 # Turns the result of a run into text. Phase 7 adds a web page.
 # render_plan is what the user sees. render_run_info is for us.
 
+from app.tracking import cost_lines
 
 PRICE_NOTE = "    Reason left out: it did not fit the real prices"
 
@@ -108,4 +109,6 @@ def render_run_info(state):
         # A retry is one more request, so we always show it.
         retries = f", {call['retries']} retry after json_validate_failed" if call["retries"] else ""
         lines.append(f"  {call['agent']} ({call['model']}): {call['seconds']}s from {call['source']}{retries}")
+    if state.get("llm_calls"):
+        lines += cost_lines(state["llm_calls"])
     return "\n".join(lines)

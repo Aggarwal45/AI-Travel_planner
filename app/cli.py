@@ -12,6 +12,7 @@ from app.graph import SERVERS_NEEDED, build_graph
 from app.mcp_client import open_tools
 from app.memory import open_memory, run
 from app.summary import render_run_info
+from app.tracing import send_traces
 
 
 def ask_user(review):
@@ -58,6 +59,8 @@ async def main(arguments):
             await talk(graph, trip)
         except (ValueError, RuntimeError, ToolException) as error:
             print(f"Sorry, this did not work. {error}")
+        finally:
+            send_traces()
 
 
 if __name__ == "__main__":

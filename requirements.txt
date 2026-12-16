@@ -36,5 +36,8 @@ fastapi==0.168.1
 uvicorn==0.57.0
 streamlit==1.68.0
 
+# Tracing: shows every step of a trip on langfuse.com
+langfuse==5.3.0
+
 # Tests
 pytest==9.2.0
