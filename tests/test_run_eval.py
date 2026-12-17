@@ -106,6 +106,42 @@ def test_another_planner_version_is_refused(folder, monkeypatch):
         run("direct_attacks", folder, monkeypatch, now={**NOW, "fingerprint": "changed"})
 
 
+def test_a_new_commit_with_the_same_planner_goes_on(folder, monkeypatch):
+    # Only the runner changed (planner-v1 to planner-v1.1): the old results stay valid.
+    run("direct_attacks", folder, monkeypatch, limit=2)
+    run("direct_attacks", folder, monkeypatch, limit=4, now={**NOW, "commit": "new"})
+    commits = [line["commit"] for line in read_lines(folder / "direct_attacks.jsonl")]
+    assert "abc" in commits and "new" in commits
+
+
+def test_other_settings_are_refused(folder, monkeypatch):
+    run("direct_attacks", folder, monkeypatch, limit=2)
+    with pytest.raises(SystemExit, match="settings is not the same"):
+        run("direct_attacks", folder, monkeypatch, now={**NOW, "settings": {"models": {"supervisor": BIG}}})
+
+
+def test_a_run_starts_only_if_its_tokens_fit(folder, monkeypatch):
+    meter = make_meter(folder)
+    meter.log = [{"time": time.time(), "model": BIG, "tokens": 150_000}]  # 30,000 left
+    monkeypatch.setattr("app.llm.get_llm", meter.get_llm)
+    # One case of the plans needs 5,000 + 0 + 40,000 tokens: it does not start, nothing is wasted.
+    assert asyncio.run(run_part("plans", FAKE_TOOLS, meter, folder, NOW, quiet=False))
+    assert read_lines(folder / "plans.jsonl") == [] and len(meter.log) == 1
+    # The day goes on with a part that needs fewer tokens.
+    asyncio.run(run_part("direct_attacks", FAKE_TOOLS, meter, folder, NOW, quiet=False))
+    assert len(read_lines(folder / "direct_attacks.jsonl")) == 11
+    # With no tokens left on 120b, runs on 20b alone still go on.
+    meter.log.append({"time": time.time(), "model": BIG, "tokens": 50_000})
+    asyncio.run(run_part("routing", FAKE_TOOLS, meter, folder, NOW, quiet=False))
+    assert len(read_lines(folder / "routing.jsonl")) == 40
+
+
+def test_the_tokens_a_run_can_need():
+    assert run_eval.tokens_for(["full", "no_safety", "single_agent"]) == 45_000
+    assert run_eval.tokens_for(["sanitizer_on", "sanitizer_off"]) == 3 * 1_500
+    assert run_eval.tokens_for(["routing"]) == 0
+
+
 def test_a_changed_case_is_refused(folder, monkeypatch):
     run("direct_attacks", folder, monkeypatch, limit=2)
     file = folder / "direct_attacks.jsonl"
@@ -177,8 +213,10 @@ def test_limits_are_counted_for_each_model(folder):
     meter = make_meter(folder, limit=10)
     meter.log = [{"time": time.time(), "model": BIG, "tokens": 100}] * 4
     assert (meter.requests_left(BIG), meter.requests_left(SMALL)) == (6, 10)
+    assert meter.tokens_left(BIG) == 180_000 - 400
     meter.log = [{"time": time.time(), "model": BIG, "tokens": 180_000}]
     assert meter.requests_left(BIG) == 0
+    assert meter.tokens_left(BIG) == 0
 
 
 def test_only_the_llms_own_mistakes_are_unusable_answers():
