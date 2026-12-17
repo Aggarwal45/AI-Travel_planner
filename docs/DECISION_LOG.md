@@ -147,3 +147,15 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `app/llm_replay.py` keeps the recording of a trip in a `ContextVar`. A new test starts two trips at the same moment. The Groq key of a visitor in live mode is kept in the same way, in `app/visitor.py`.
 - **Result:** In the same script, 2 of 2 trips got the same correct total (INR 276,394). On our own computer, 4 of 4 browser visitors got their plan at the same moment, and later 5 of 5 (3 live with a fake Groq server, 2 recorded). Several visitors at once on Streamlit Cloud: not measured.
 - **Learned:** Everything worked with one user, and the bug only appeared when two people used the app at the same moment. Before an app goes public, I must test it with several users at once, because shared variables can mix their data.
+
+## [Phase 9] One long run used a fifth of the day's tokens and was wasted (2026-12-17)
+- **Observed:** The first real batch stopped after 14 of 155 runs, at 74 of 80 requests on gpt-oss-120b. What stopped it was our token budget for 120b (180,000 a day, below Groq's free 200,000), not the requests. The last run, single_agent on plan-005, was cut off half way and could not count.
+- **Evidence:** 120b used 181,022 tokens in 54 minutes. The cut run used 9 requests and 37,904 tokens, 21% of the day's budget, and must run again. A single_agent run used 20,404 to 36,225 tokens, a full run 3,104 to 3,570. The script checked requests before each case, but not tokens.
+- **Options considered:**
+  1. Change nothing. Rejected: 3 to 4 more batches, and every day could waste a cut run again.
+  2. Change the order of the parts to spread the single_agent runs over the days. Rejected: the tokens needed stay the same, and option 4 does most of this by itself.
+  3. Run 6 single_agent cases instead of 12. Rejected: the comparison with one agent would rest on only 6 trips, and the agreed plan would change.
+  4. Start a case only if its tokens on 120b fit (40,000 for single_agent, 5,000 for full). Chosen because it keeps the agreed plan and the frozen planner.
+- **Changed:** `eval/run_eval.py` checks the tokens before each case and goes on with cheaper parts when a case does not fit; runs on 20b alone are not blocked. The results files compare the planner fingerprint and the settings instead of the commit, so the 14 runs stay valid. The new tag `planner-v1.1` is planner-v1 plus only this runner change; the fingerprint stayed 3eebe9c807aa129f. 4 new tests.
+- **Result:** With the fake LLM on copies of today's results (0 requests): no case started while the tokens were used up, the 14 runs were accepted with another commit, and routing used the 34 requests left on 20b. 461 tests pass. With the real Groq: not measured yet. About 376,000 tokens on 120b are still needed, so about 3 more batches: an estimate, not a measurement.
+- **Learned:** The limit that mattered was tokens, not requests: one long single-agent run used a fifth of the daily budget and was cut off and wasted. Checking that a whole run fits before starting it keeps the plan and stops the waste.

@@ -1267,7 +1267,9 @@ What we found while testing it like on Streamlit Cloud (Linux, 690 MB, a real br
 - **A restart must be rare**, because it deletes the trips of all visitors. The demo restarts only if one of its own programs stopped, not if Groq or the weather service fails.
 - **The first start takes about 75 seconds**, because it downloads the embedding model. A recorded plan took 2 to 4 seconds. After 12 hours without visitors the app sleeps, and the next visitor waits again.
 
-We tested the live choice with a **fake Groq server** on our own computer, so with 0 real requests: the real Groq library sent real HTTP requests, only to another address. A live trip with the real Groq: not measured yet.
+We tested the live choice with a **fake Groq server** on our own computer, so with 0 real requests: the real Groq library sent real HTTP requests, only to another address.
+
+**One live trip with the real Groq** on the public demo (2026-12-17, with the student's own key, after the first Phase 9 batch). The page showed: "AI use: 8 requests, 8,759 tokens, list price: 0.0030 US dollars". The list price is what a paid plan would cost; on the free plan the trip cost 0, and our own cost is always 0. The page adds both models together, so the split per model was not measured. It stayed inside the approved limit (at most 8 on gpt-oss-120b and 14 on gpt-oss-20b).
 
 Known limits of the demo:
 
