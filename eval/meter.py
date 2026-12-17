@@ -54,8 +54,11 @@ class Meter:
         return len(recent), sum(e["tokens"] for e in recent)
 
     def requests_left(self, model):
-        requests, tokens = self.used(model, DAY)
-        return 0 if tokens >= TOKENS_PER_DAY else self.requests_per_day - requests
+        requests, _ = self.used(model, DAY)
+        return 0 if self.tokens_left(model) <= 0 else self.requests_per_day - requests
+
+    def tokens_left(self, model):
+        return TOKENS_PER_DAY - self.used(model, DAY)[1]
 
     async def wait_for_room(self, model, tokens):
         """Wait until one more request fits into the limits per minute."""

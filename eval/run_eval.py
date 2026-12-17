@@ -25,7 +25,7 @@ DATASETS = config.PROJECT_ROOT / "eval" / "datasets"
 # The frozen copy of the project can save its results in the normal project folder.
 RESULTS = Path(os.getenv("PHASE9_RESULTS") or config.PROJECT_ROOT / "eval" / "results" / "phase9")
 TODAY = "2026-12-16"  # Every run thinks it is this day.
-TAG = "planner-v1"
+TAG = "planner-v1.1"  # planner-v1 with a better batch runner: the planner itself is the same.
 
 BIG, SMALL = "openai/gpt-oss-120b", "openai/gpt-oss-20b"
 
@@ -45,6 +45,12 @@ SETUPS = {
     "without_advice": (setups.without_advice, (1, 0), (1, 0)),
     "routing": (setups.routing, (0, 1), (0, 1)),
 }
+
+# Groq also limits tokens a day, and a run that is cut off half way is wasted. So a run starts
+# only if its tokens on gpt-oss-120b still fit. Most used on 2026-12-17: 36,225 and 3,570.
+TOKENS_NEEDED = {"single_agent": 40_000, "full": 5_000}
+TOKENS_PER_REQUEST = 1_500  # The other setups only ask short questions (at most 1,175 tokens).
+# gpt-oss-20b runs out of requests long before tokens, so we only check tokens on 120b.
 
 # part: (setups, cases in stage 1, repeats in stage 1). Stage 2 only makes these numbers bigger.
 PARTS = {
@@ -112,9 +118,10 @@ def version():
 
 
 def check_same_version(done, now):
-    """Results of two different planners must never be mixed in one file."""
+    """Results of two different planners must never be mixed in one file.
+    Not the commit: it also changes when only this runner changes. The fingerprint shows the planner."""
     for line in done:
-        for key in now:
+        for key in ("fingerprint", "settings"):
             if line[key] != now[key]:
                 raise SystemExit(f"{key} is not the same as in {line['key']}. Use the frozen copy, or a new results folder.")
 
@@ -163,6 +170,11 @@ def requests_for(names, most=False):
     return tuple(sum(SETUPS[name][2 if most else 1][i] for name in names) for i in (0, 1))
 
 
+def tokens_for(names):
+    """The most tokens on gpt-oss-120b these setups can need together."""
+    return sum(TOKENS_NEEDED.get(name, SETUPS[name][2][0] * TOKENS_PER_REQUEST) for name in names)
+
+
 def show_what_is_left(meter, results):
     totals = (0, 0)
     print(f"{'Part':<17}{'runs left':>10}{'120b':>7}{'20b':>7}")
@@ -174,6 +186,7 @@ def show_what_is_left(meter, results):
     print(f"{'Total, about':<27}{totals[0]:>7}{totals[1]:>7}")
     left = [meter.requests_left(model) for model in (BIG, SMALL)]
     print(f"{'Allowed in the next batch':<27}{left[0]:>7}{left[1]:>7}")
+    print(f"Tokens left on 120b in the next batch: {max(meter.tokens_left(BIG), 0):,}")
 
 
 # --- running ---
@@ -211,6 +224,11 @@ async def run_part(part, tools, meter, results, now, quiet=True):
         needed = requests_for(names, most=True)
         if any(meter.requests_left(model) < number for model, number in zip((BIG, SMALL), needed)):
             print(f"{part}: stopped before {case['id']}, not enough requests left today.")
+            return True
+        tokens = tokens_for(names)
+        if tokens and meter.tokens_left(BIG) < tokens:  # Runs only on 20b don't need 120b tokens.
+            # The next parts may still fit: they need fewer tokens.
+            print(f"{part}: stopped before {case['id']}, not enough tokens left today.")
             return True
         for name in names:
             if part == "plans" and quiet:
@@ -253,6 +271,7 @@ def try_with_fake_llm():
     meter = Meter(FakeLLM, results / "requests.jsonl")
     meter.wait_for_room = no_wait
     meter.requests_left = lambda model: 10_000
+    meter.tokens_left = lambda model: 10_000_000
     asyncio.run(run_all(meter, results, quiet=False))
     print(f"\nNothing here is a real result. Files: {results}")
 
