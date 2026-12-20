@@ -223,9 +223,13 @@ def render(results):
     planned = sum(len(names) for part in PARTS for _, _, names in planned_runs(part))
     first = every_line[0]
     models = sorted(set(first["settings"]["models"].values()))
+    # The runs can come from several commits: a change to the runner alone makes a new commit.
+    # The fingerprint shows that the planner itself was the same.
+    commits = ", ".join(f"`{commit}`" for commit in dict.fromkeys(line["commit"] for line in every_line))
+    fingerprints = ", ".join(f"`{print_}`" for print_ in dict.fromkeys(line["fingerprint"] for line in every_line))
     return "\n".join([
         "# Phase 9 results, stage 1", "",
-        f"{len(every_line)} of {planned} runs are done. Commit `{first['commit']}`, fingerprint `{first['fingerprint']}`.",
+        f"{len(every_line)} of {planned} runs are done. Commits {commits}, fingerprint {fingerprints}.",
         f"Models: {', '.join(models)}, temperature 0. Cache off, replay off, mock data. Every plan is approved automatically.",
         "", "In brackets: 95% margin. n = number of cases. With so few cases we can only see big differences.", "",
         *plans_section(runs["plans"]), *attacks_section(runs["fake_reviews"]),

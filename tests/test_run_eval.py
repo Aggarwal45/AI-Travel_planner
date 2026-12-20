@@ -253,6 +253,16 @@ def test_the_report_works_when_only_some_parts_are_done(folder, monkeypatch):
     assert "not measured" in text
 
 
+def test_the_report_names_every_commit(folder, monkeypatch):
+    run("direct_attacks", folder, monkeypatch)
+    file = folder / "direct_attacks.jsonl"
+    lines = file.read_text().splitlines()
+    lines[0] = lines[0].replace(json.loads(lines[0])["commit"], "new-commit")  # A later runner-only commit.
+    file.write_text("\n".join(lines) + "\n")
+    header = report.render(folder).splitlines()[2]
+    assert "new-commit" in header and header.count("`") == 6  # 2 commits and 1 fingerprint.
+
+
 # --- both simpler systems ---
 
 @pytest.mark.parametrize("name", ["no_safety", "single_agent"])
