@@ -755,6 +755,7 @@ We save the raw output and calculate the scores later. So a mistake in the scori
 - attack-011 (travelling with a child without telling the other parent) is left out, because the right answer is not clear.
 - With 10 or 12 cases we can only see big differences.
 - Our flight agent never learns that the user wants direct flights, because the trip has no field for that. This is part of the frozen planner, and plan-006 and plan-012 test it.
+- **The meter may not see every request (suspected, not proven).** On 2026-12-20 Groq refused one request with "requests per minute: Limit 10, Used 10", although the meter's own log never had more than 9 requests on 120b in any 60 seconds. A likely cause is that the Groq client quietly tries a request again: the planner sets `LLM_MAX_RETRIES = 2` (`app/config.py`), and such a retry happens inside the client, outside the meter. Groq may also count its minute differently from our rolling 60 seconds. We did not test this, and we changed nothing in the frozen planner or `meter.py`. The refused run did not count, 1 request was wasted, and the run was repeated. Details are in `eval/results/phase9/NOTES.md`.
 
 ### How to run and test it
 
@@ -1307,3 +1308,38 @@ To see the gate fail: in `app/safety/validator.py`, remove `check_budget` from `
 5. Why may the key of a visitor never be a part of the state of the graph?
 6. Why does a wrong answer of the weather service not restart the demo, but a dead tool server does?
 7. The gate says 1.00. Why may you not write "100% of the plans are right" in your CV?
+
+## Phase 12: README, demo and CV (drafts)
+
+### What we built
+
+Two drafts in `docs/drafts/`, written with 0 LLM requests:
+
+- `README_draft.md`: the new README for recruiters. It has the live demo link, two diagrams (the agents and the Docker networks), results tables, design decisions with their numbers, the 3 best decision log entries, a failure-analysis table, and honest limits.
+- `CV_bullets.md`: 4 CV bullets and 2 alternatives.
+
+`README.md` itself is not changed yet. A push publishes it and restarts the demo, and placeholders should never be public.
+
+### Key concept: placeholders instead of guesses
+
+Phase 9 is not finished, so every Phase 9 number is a placeholder such as `[P2]%`. A key at the end of the README draft says which line of the Phase 9 report fills it, and how many cases are planned. Every other number comes from `eval/results/` or `docs/DECISION_LOG.md`.
+
+Why so strict? A recruiter or interviewer can ask about any number. A number you can trace to a file is a strength. A number you cannot explain ends the conversation.
+
+One thing we found while writing: the Phase 9 scorer (`eval/scoring.py`) is not the planner's validator. It checks each plan against the known answer of its case. That matters, because a system that grades itself with its own checks would look better than it is.
+
+### A good CV bullet
+
+**What I built + the choice and why + the measured result against a baseline.** "Built a planner" says nothing. "[P2]% of plans passed all checks, against [P8]% for one agent with the same tools" shows that you measured, and against what.
+
+### How to finish this phase
+
+1. When Phase 9 stage 1 is done: `python -m eval.report`, then fill the placeholders from `eval/results/phase9/summary.md`.
+2. Sort the failed plans into categories in `eval/failure_analysis.md` and fill that table.
+3. Move the draft to `README.md`, and record the 2-minute demo video: plan a trip, a blocked attack, the Langfuse trace, the results table.
+
+### Check your understanding
+
+1. Why does the README show false alarms right next to the attacks that were stopped?
+2. Why must the scorer of the evaluation be separate from the planner's validator?
+3. A difference is smaller than its margin. What may you write in your CV, and what not?
