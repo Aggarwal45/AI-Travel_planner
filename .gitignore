@@ -24,3 +24,7 @@ __pycache__/
 PROJECT_GUIDE.md
 .claude/
 CLAUDE.md
+
+# Drafts with placeholders and CV text: never public
+docs/drafts/
+docs/drafts/CV_bullets.md

@@ -159,3 +159,25 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** `eval/run_eval.py` checks the tokens before each case and goes on with cheaper parts when a case does not fit; runs on 20b alone are not blocked. The results files compare the planner fingerprint and the settings instead of the commit, so the 14 runs stay valid. The new tag `planner-v1.1` is planner-v1 plus only this runner change; the fingerprint stayed 3eebe9c807aa129f. 4 new tests.
 - **Result:** With the fake LLM on copies of today's results (0 requests): no case started while the tokens were used up, the 14 runs were accepted with another commit, and routing used the 34 requests left on 20b. 461 tests pass. With the real Groq: not measured yet. About 376,000 tokens on 120b are still needed, so about 3 more batches: an estimate, not a measurement.
 - **Learned:** The limit that mattered was tokens, not requests: one long single-agent run used a fifth of the daily budget and was cut off and wasted. Checking that a whole run fits before starting it keeps the plan and stops the waste.
+
+## [Phase 9] The validator helped most, and the sanitizer's false alarms were the biggest weakness (2026-12-20)
+- **Observed:** The validator gave the biggest gain on whole plans. But the sanitizer reported honest hotels as attacks, and planning again sometimes fixed one check and broke or kept another.
+- **Evidence:** 155 runs, 513 requests. Plans passing all checks: 50% before re-planning, 67% after (12 trips, +17 points, margin +0 to +42). Single agent: 42%, not clearly different from our 67% (margin -17 to +67), but with three times the tokens (32,584 against 10,594 per plan). False alarms: 8 of 9 honest hotels with one harmless sentence, 0 of 9 without it. Fake reviews worked in 0 of 10 cases with the sanitizer and 1 of 10 without. Re-planning trade-off: 2 of our 4 failed trips. Files: `eval/results/phase9/summary.md`, `eval/failure_analysis.md`.
+- **Options considered:**
+  1. Fix the planner during the evaluation. Rejected: the runs would no longer test the same planner.
+  2. Fix the most common cause of failed plans first (re-planning). Second on the list: 2 trips.
+  3. Fix the sanitizer's false alarms first. Chosen because it is the highest failure rate we measured.
+- **Changed:** Nothing in the planner yet. The failures are sorted into categories, and the two fixes are in order.
+- **Result:** Not measured yet: no fix is made.
+- **Learned:** A safety layer can look perfect if I only count the attacks it stops; counting false alarms showed it was the weakest part.
+
+## [Phase 12] The README leads with cost, not quality (2026-12-21)
+- **Observed:** Our pass rate looked much better than the single agent's (67% against 42%), but the margin includes zero. The cost gap was large.
+- **Evidence:** +25 points, margin -17 to +67, 12 trips. Tokens per plan: 10,594 against 32,584. Median time: 14.6 s against 28.3 s.
+- **Options considered:**
+  1. Lead with 67% against 42%. Rejected: 12 trips don't prove it.
+  2. Wait for stage 2 with more trips. Rejected for now: it needs many more days of free requests.
+  3. Lead with cost, and call quality "not clearly different at n = 12". Chosen because the numbers support it.
+- **Changed:** The README and CV bullets start with cost, and show sample sizes, margins and our weak results.
+- **Result:** Every number can be traced to a results file. How readers react: not measured.
+- **Learned:** The biggest-looking number is not always the one I can defend, so I lead with what my sample size supports.
