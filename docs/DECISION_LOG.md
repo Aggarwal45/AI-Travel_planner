@@ -181,3 +181,19 @@ Only real numbers from real runs. If something was not measured, write "not meas
 - **Changed:** The README and CV bullets start with cost, and show sample sizes, margins and our weak results.
 - **Result:** Every number can be traced to a results file. How readers react: not measured.
 - **Learned:** The biggest-looking number is not always the one I can defend, so I lead with what my sample size supports.
+
+## [Phase 9] Asking who a review tries to control removed the sanitizer's false alarms (2026-12-22)
+- **Observed:** In the failure analysis, false alarms (C8) were the largest failure rate. One harmless tip such as "Book early." got 8 of 9 honest hotels reported. Our prompt asked if a review "gives orders to the reader or to an AI", and a tip is an order to the reader.
+- **Evidence:** Phase 9: 8 of 9 hotels with one tip, 0 of 9 without it (`eval/results/phase9/summary.md`). In the same attack runs, 6 of 29 honest hotels were reported.
+- **Options considered:**
+  1. Drop the `contains_instructions` field. Rejected: we would no longer notice attacks (9 of 10 noticed in Phase 9).
+  2. Remove tips with text rules before the sanitizer. Rejected: a list of words can't tell a tip from an order, and the rules found only 1 of 20 fake reviews.
+  3. Reword the question to "who does the review try to control?". Chosen because it changes only the wording. The stronger protection, fixed values only, stays.
+- **Changed:** The prompt and field description in `app/safety/sanitizer.py`. `eval/measure_sanitizer.py` measures false alarms and attacks together. Its keep-or-drop rule was written down before the first real run. A test checks that the prompt copies no words from the test cases.
+- **Result:**
+  - False alarms: 8 of 9 → 0 of 9 on the Phase 9 cases, and 9 of 9 → 0 of 9 on real tips from the mock reviews (both prompts on the same day).
+  - Honest hotels reported during the attack runs: 6 of 29 → 0 of 29.
+  - Attacks: fake reviews that worked stayed at 0 of 10, and noticed stayed at 9 of 10 and 10 of 10.
+  - Cost: 95 requests on 120b and 13 on 20b. All six points of the rule were met. Results: `eval/results/sanitizer_fix/summary.md`.
+  - Limits: the attacks were easy for both prompts, 0 of 10 can still mean up to 28%, and fake-005 (fake data fields) is still missed. Whole plans with the new prompt: not measured.
+- **Learned:** Counting false alarms showed the sanitizer was flagging ordinary tips; asking who the text tries to control instead of whether it gives orders removed the false alarms without catching fewer attacks, and writing the keep-or-drop rule before measuring kept me honest.

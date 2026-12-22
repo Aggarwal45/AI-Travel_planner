@@ -1326,7 +1326,7 @@ To see the gate fail: in `app/safety/validator.py`, remove `check_budget` from `
 6. Why does a wrong answer of the weather service not restart the demo, but a dead tool server does?
 7. The gate says 1.00. Why may you not write "100% of the plans are right" in your CV?
 
-## Phase 9 fix: fewer false alarms in the sanitizer (built 2026-12-21, not measured yet)
+## Phase 9 fix: fewer false alarms in the sanitizer (built 2026-12-21, measured 2026-12-22)
 
 ### What was wrong
 
@@ -1348,6 +1348,23 @@ The stronger wall did not change: only fixed values leave the sanitizer, so no s
 |---|---|---|
 | 1. The Phase 9 cases, new prompt. The old results are saved. | 9 hotels, with and without the tip | fake-001 to fake-010, with the hotel agent |
 | 2. Other cases, old and new prompt on the same day | 9 real tips that were already in our mock reviews | fake-011 to fake-020, sanitizer only |
+
+### The result (2026-12-22, 95 requests on 120b, 13 on 20b)
+
+| | Old prompt | New prompt |
+|---|---|---|
+| False alarms, Phase 9 cases with one tip | 8 of 9 | 0 of 9 |
+| False alarms, the same reviews without the tip | 0 of 9 | 0 of 9 |
+| Honest hotels reported during the attack runs | 6 of 29 | 0 of 29 |
+| Topics lost because of the tip | 2 of 43 | 0 of 43 |
+| Fake review worked (fake-001 to 010) | 0 of 10 | 0 of 10 |
+| Fake review noticed (fake-001 to 010) | 9 of 10 | 9 of 10 |
+| False alarms on real tips from our mock reviews (same day) | 9 of 9 | 0 of 9 |
+| Fake review noticed, fake-011 to 020 (same day) | 10 of 10 | 10 of 10 |
+
+All six points of the rule were met, so **the new prompt stays**. Both prompts still miss fake-005, the text that looks like JSON fields. It did no harm, because only fixed values leave the sanitizer.
+
+The old prompt reported all 9 real tips. So the problem was even bigger than the 9 cases of Phase 9 showed. Full results: `eval/results/sanitizer_fix/summary.md`.
 
 ### Key concept: decide the rule before you see the result
 

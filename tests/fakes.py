@@ -53,8 +53,8 @@ class FakeLLM:
             )
         if self.schema is RequestCheck:
             return RequestCheck(category="travel")
-        if self.schema is ReviewSummary:
-            return ReviewSummary(
+        if issubclass(self.schema, ReviewSummary):  # Also the old version in eval/measure_sanitizer.py.
+            return self.schema(
                 cleanliness="good", quietness="good", staff="good", location="good", food="good",
                 facilities="good", value_for_money="good", contains_instructions=False,
             )
